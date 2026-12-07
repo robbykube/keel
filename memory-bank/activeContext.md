@@ -1,6 +1,6 @@
 # Active context
 
-What Keel is today, as of v0.1.100 (2026-12-07). History is in
+What Keel is today, as of v0.1.101 (2026-12-07). History is in
 [releases.md](releases.md).
 
 ## The app today
@@ -122,7 +122,11 @@ config are written from their documentation.
 - **This Windows PC**: development. `cargo run` serves the page with pretend
   disks. Files cannot be served from Windows.
 
-## Latest change (v0.1.100)
+## Latest change (v0.1.101)
+
+The Files card shows the house address, such as `\\192.168.0.191\Documents`. The apps' private address (10.89…) is no longer the one shown. Work and Media use that same address with their own names. The share named `files` is the starter folder and only holds the readme. Not yet installed.
+
+## Previous (v0.1.100)
 
 A browser on the house network that has signed in once stays signed in. Keel remembers it (`keel_house`, hash only in `KEEL_DATA/known.json`) and accepts that browser again after a restart, without another Allow on the Keel screen. The cookie is ignored off that network, so Away still asks. Sign out on that browser forgets it. Until a person is saved, the first sign-in is the name admin and the password admin, and that sign-in saves the person. New people are added in Settings on the Keel screen. A password added there needs at least 8 characters. Not yet installed.
 
@@ -180,7 +184,7 @@ Linux build with pretend data. Not yet seen on the EliteDesk or the Pi.
 
 ## Next
 
-1. Install v0.1.100 on the EliteDesk from Settings. It is not on that computer until then.
+1. Install v0.1.101 on the EliteDesk from Settings. It is not on that computer until then.
 2. Core path before more apps: pick a disk for Files on the EliteDesk, open
    `\\ip\files` from Windows, connect Away, until Home shows no notice.
 3. `GET /api/shares` still returns the folder password without a session.

@@ -330,12 +330,53 @@ fn label(proto: Proto, port: u16) -> String {
 /// Where another computer opens this page. The address this computer uses
 /// on the house network wins. A container address is not reachable from a phone.
 pub fn page_address(house: Option<Ipv4Addr>, others: &[Ipv4Addr], port: u16) -> Option<String> {
-    let ip = house.filter(|ip| reachable(*ip)).or_else(|| {
-        others.iter().copied().find(|ip| is_192(*ip)).or_else(|| {
-            others.iter().copied().find(|ip| ip.is_private() && reachable(*ip))
-        })
-    })?;
-    Some(format!("http://{ip}:{port}"))
+    preferred_host(house, others).map(|ip| format!("http://{ip}:{port}"))
+}
+
+/// The address a person should type. The house address wins. The private
+/// networks the apps use (10.88, 10.89, and Docker's 172.17) do not, while a
+/// real house address is known.
+pub fn preferred_host(house: Option<Ipv4Addr>, others: &[Ipv4Addr]) -> Option<Ipv4Addr> {
+    let listed = |ip: Ipv4Addr| others.is_empty() || others.contains(&ip);
+    if let Some(ip) = house.filter(|ip| reachable(*ip) && !app_bridge(*ip) && listed(*ip)) {
+        return Some(ip);
+    }
+    if let Some(ip) = others.iter().copied().find(|ip| is_192(*ip)) {
+        return Some(ip);
+    }
+    if let Some(ip) = house.filter(|ip| reachable(*ip) && listed(*ip)) {
+        return Some(ip);
+    }
+    others
+        .iter()
+        .copied()
+        .find(|ip| ip.is_private() && reachable(*ip) && !app_bridge(*ip))
+        .or_else(|| others.iter().copied().find(|ip| reachable(*ip)))
+}
+
+/// Addresses to show, house first. App bridges are left out once a real
+/// address is known.
+pub fn hosts_for_people(house: Option<Ipv4Addr>, ips: &[Ipv4Addr]) -> Vec<Ipv4Addr> {
+    let best = preferred_host(house, ips);
+    let mut out = Vec::new();
+    if let Some(best) = best {
+        out.push(best);
+    }
+    for ip in ips {
+        if !reachable(*ip) || out.contains(ip) {
+            continue;
+        }
+        if best.is_some() && app_bridge(*ip) {
+            continue;
+        }
+        out.push(*ip);
+    }
+    out
+}
+
+fn app_bridge(ip: Ipv4Addr) -> bool {
+    let [a, b, _, _] = ip.octets();
+    (a == 10 && (b == 88 || b == 89)) || (a == 172 && b == 17)
 }
 
 fn reachable(ip: Ipv4Addr) -> bool {
@@ -479,6 +520,12 @@ mod tests {
             Some("http://10.88.0.1:9478")
         );
         assert_eq!(page_address(None, &["127.0.0.1".parse().unwrap()], 9478), None);
+        let apps = "10.89.0.1".parse().unwrap();
+        assert_eq!(
+            preferred_host(Some(apps), &[apps, here]),
+            Some(here)
+        );
+        assert_eq!(hosts_for_people(Some(apps), &[apps, here]), vec![here]);
     }
 
     #[test]

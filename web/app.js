@@ -57,7 +57,8 @@ function smbUrl(unc) {
 
 function filesShare(shares) {
   const list = Array.isArray(shares) ? shares : [];
-  return list.find((share) => share.name === "files") || list[0] || null;
+  const named = (name) => list.find((share) => share.name === name && share.ready && share.lan && share.lan[0]);
+  return named("Documents") || named("Work") || named("Media") || named("files") || list.find((share) => share.ready && share.lan && share.lan[0]) || list[0] || null;
 }
 
 function card(k, v) {
@@ -69,9 +70,13 @@ function filesCard(share) {
   const path = ready ? share.lan[0] : "";
   const mac = path ? smbUrl(path) : "";
   const how = `Windows: paste it into the File Explorer address bar. Mac: Finder, Go, Connect to Server, ${mac || "smb://…"}. Phone: the Files app, Connect to server.`;
+  const also = ready && share.name === "Documents"
+    ? `<p class="meta">Work and Media are the same address, with those names.</p>`
+    : "";
   const body = ready
     ? `<div class="path-box"><code>${escapeHtml(path)}</code><button type="button" class="copy-button" id="copy-path" data-path="${escapeHtml(path)}" aria-label="Copy the files address">Copy</button></div>
-       <p class="meta">Open it in File Explorer or Finder ${keelHelp(how, "How to open it")}</p>`
+       <p class="meta">Open it in File Explorer or Finder ${keelHelp(how, "How to open it")}</p>
+       ${also}`
     : `<p>Give a disk the job of keeping files first.</p>
        <a class="button push" href="/pools.html">Choose a disk</a>`;
   return `<article class="card home-card">

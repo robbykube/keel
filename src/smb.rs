@@ -268,7 +268,12 @@ fn reload_smbd() {
 }
 
 fn lan_uncs() -> Vec<String> {
-    advertised_ipv4()
+    let ips = advertised_ipv4();
+    let parsed: Vec<std::net::Ipv4Addr> = ips.iter().filter_map(|text| text.parse().ok()).collect();
+    crate::router::hosts_for_people(crate::router::house_address(), &parsed)
+        .into_iter()
+        .map(|ip| ip.to_string())
+        .collect()
 }
 
 fn overlay_uncs() -> Vec<String> {
