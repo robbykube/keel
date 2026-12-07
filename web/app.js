@@ -65,17 +65,17 @@ function card(k, v) {
 }
 
 function filesCard(share, shares) {
-  const ready = Boolean(share && share.ready && share.lan && share.lan[0]);
-  const path = ready ? share.lan[0] : "";
-  const mac = path ? smbUrl(path) : "";
+  const list = shares || [];
+  const raw = share && share.lan && share.lan[0];
+  const host = raw ? String(raw).split("\\").filter(Boolean)[0] : "";
+  const real = list.some((item) => item.name && item.name !== "files");
+  const path = real && host ? `\\\\${host}` : (raw || "");
+  const ready = Boolean(path);
+  const mac = host ? `smb://${host}` : (path ? smbUrl(path) : "");
   const how = `Windows: paste it into the File Explorer address bar. Mac: Finder, Go, Connect to Server, ${mac || "smb://…"}. Phone: the Files app, Connect to server.`;
-  const also = ready && share.name === "files" && (shares || []).some((item) => item.name === "Documents")
-    ? `<p class="meta">Documents, Work, and Media are inside.</p>`
-    : "";
   const body = ready
     ? `<div class="path-box"><code>${escapeHtml(path)}</code><button type="button" class="copy-button" id="copy-path" data-path="${escapeHtml(path)}" aria-label="Copy the files address">Copy</button></div>
-       <p class="meta">Open it in File Explorer or Finder ${keelHelp(how, "How to open it")}</p>
-       ${also}`
+       <p class="meta">Open it in File Explorer or Finder ${keelHelp(how, "How to open it")}</p>`
     : `<p>Give a disk the job of keeping files first.</p>
        <a class="button push" href="/pools.html">Choose a disk</a>`;
   return `<article class="card home-card">

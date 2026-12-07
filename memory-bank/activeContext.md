@@ -1,6 +1,6 @@
 # Active context
 
-What Keel is today, as of v0.1.102 (2026-12-07). History is in
+What Keel is today, as of v0.1.103 (2026-12-07). History is in
 [releases.md](releases.md).
 
 ## The app today
@@ -122,7 +122,11 @@ config are written from their documentation.
 - **This Windows PC**: development. `cargo run` serves the page with pretend
   disks. Files cannot be served from Windows.
 
-## Latest change (v0.1.102)
+## Latest change (v0.1.103)
+
+Once Documents, Work, or Media exist, the starter share named files is removed. Home shows `\\192.168.0.191`, which already lists every folder. A folder the person names files themselves stays. Not yet installed.
+
+## Previous (v0.1.102)
 
 Once a disk has the Files job, the share named `files` is that disk. `\\192.168.0.191\files` shows Documents, Work, and Media inside it. The starter readme is no longer that share. Inbox stays the unsorted folder. Not yet installed.
 
@@ -188,7 +192,7 @@ Linux build with pretend data. Not yet seen on the EliteDesk or the Pi.
 
 ## Next
 
-1. Install v0.1.102 on the EliteDesk from Settings. It is not on that computer until then.
+1. Install v0.1.103 on the EliteDesk from Settings. It is not on that computer until then.
 2. Core path before more apps: pick a disk for Files on the EliteDesk, open
    `\\ip\files` from Windows, connect Away, until Home shows no notice.
 3. `GET /api/shares` still returns the folder password without a session.

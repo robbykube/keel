@@ -98,6 +98,10 @@ fn default_share() -> Share {
     }
 }
 
+pub fn starter_files_path() -> PathBuf {
+    files_root()
+}
+
 fn files_root() -> PathBuf {
     let dir = std::env::var("KEEL_DATA").unwrap_or_else(|_| "data".into());
     PathBuf::from(dir).join("files")

@@ -106,19 +106,12 @@ impl Store {
         let _ = save_shares(&self.shares);
     }
 
-    /// Point a share at a folder. An existing share keeps its name and moves.
-    pub fn point_share(&mut self, share: Share) {
-        if let Some(existing) = self.shares.iter_mut().find(|item| item.name == share.name) {
-            if existing.path == share.path && existing.read_only == share.read_only {
-                return;
-            }
-            existing.path = share.path;
-            existing.pool = share.pool;
-            existing.read_only = share.read_only;
-        } else {
-            self.shares.push(share);
+    pub fn drop_share(&mut self, name: &str) {
+        let before = self.shares.len();
+        self.shares.retain(|item| item.name != name);
+        if self.shares.len() != before {
+            let _ = save_shares(&self.shares);
         }
-        let _ = save_shares(&self.shares);
     }
 
     pub fn add_note(&mut self, req: NewNote) -> Result<Note, String> {

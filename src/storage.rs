@@ -769,17 +769,6 @@ pub fn add_section(name: &str) -> Result<Share, String> {
 /// Shares for every prepared disk. Existing shares with the same name are
 /// left alone, so a renamed or removed folder does not come back by itself.
 pub fn ensure_shares(store: &mut Store) {
-    // The share named files is the disk, so Documents, Work, and Media are
-    // inside it. Before a disk has this job, that name is only the starter folder.
-    if prepared_roles().iter().any(|id| id == "files") {
-        store.point_share(Share {
-            name: "files".into(),
-            path: role_root("files").to_string_lossy().into(),
-            protocol: "smb".into(),
-            pool: "Files".into(),
-            read_only: false,
-        });
-    }
     for id in prepared_roles() {
         let Some(job) = role(&id) else { continue };
         for folder in job.folders {
@@ -802,6 +791,25 @@ pub fn ensure_shares(store: &mut Store) {
         }
     }
     remember_open_disks(store);
+    retire_starter_files(store);
+}
+
+/// The share named files is only the starter folder, from before a disk had a
+/// job. Once real folders exist, it goes away. A folder the person named files
+/// themselves, at some other path, stays.
+fn retire_starter_files(store: &mut Store) {
+    let others = store.shares.iter().any(|share| share.name != "files");
+    if !others {
+        return;
+    }
+    let automatic = store.shares.iter().find(|share| share.name == "files").is_some_and(|share| {
+        let path = share.path.trim_end_matches('/');
+        path == crate::smb::starter_files_path().to_string_lossy().trim_end_matches('/')
+            || path == role_root("files").to_string_lossy().trim_end_matches('/')
+    });
+    if automatic {
+        store.drop_share("files");
+    }
 }
 
 fn remember_open_disks(store: &mut Store) {

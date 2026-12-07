@@ -3,6 +3,8 @@
 What each release changed, newest first. The current state of the app is in
 [activeContext.md](activeContext.md); this file is the history.
 
+- **v0.1.103 (2026-12-07):** The starter share named files is removed once the real folders exist. Home shows the computer address, which already lists every folder. Not yet installed.
+
 - **v0.1.102 (2026-12-07):** The share named files is the Files disk, so Documents, Work, and Media are inside `\\ip\files`. The starter readme is no longer that share. Not yet installed.
 
 - **v0.1.101 (2026-12-07):** The Files card shows the house address for Documents, not the apps' private 10.89 address and not the starter readme folder. Not yet installed.
