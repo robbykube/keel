@@ -3,6 +3,8 @@
 What each release changed, newest first. The current state of the app is in
 [activeContext.md](activeContext.md); this file is the history.
 
+- **v0.1.102 (2026-12-07):** The share named files is the Files disk, so Documents, Work, and Media are inside `\\ip\files`. The starter readme is no longer that share. Not yet installed.
+
 - **v0.1.101 (2026-12-07):** The Files card shows the house address for Documents, not the apps' private 10.89 address and not the starter readme folder. Not yet installed.
 
 - **v0.1.100 (2026-12-07):** A browser on the house network that has signed in once stays signed in after a restart. Until a person is saved, the first sign-in is admin. People are added in Settings on the Keel screen. Not yet installed.

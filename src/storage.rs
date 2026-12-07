@@ -769,6 +769,17 @@ pub fn add_section(name: &str) -> Result<Share, String> {
 /// Shares for every prepared disk. Existing shares with the same name are
 /// left alone, so a renamed or removed folder does not come back by itself.
 pub fn ensure_shares(store: &mut Store) {
+    // The share named files is the disk, so Documents, Work, and Media are
+    // inside it. Before a disk has this job, that name is only the starter folder.
+    if prepared_roles().iter().any(|id| id == "files") {
+        store.point_share(Share {
+            name: "files".into(),
+            path: role_root("files").to_string_lossy().into(),
+            protocol: "smb".into(),
+            pool: "Files".into(),
+            read_only: false,
+        });
+    }
     for id in prepared_roles() {
         let Some(job) = role(&id) else { continue };
         for folder in job.folders {

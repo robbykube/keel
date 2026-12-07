@@ -57,21 +57,20 @@ function smbUrl(unc) {
 
 function filesShare(shares) {
   const list = Array.isArray(shares) ? shares : [];
-  const named = (name) => list.find((share) => share.name === name && share.ready && share.lan && share.lan[0]);
-  return named("Documents") || named("Work") || named("Media") || named("files") || list.find((share) => share.ready && share.lan && share.lan[0]) || list[0] || null;
+  return list.find((share) => share.name === "files") || list[0] || null;
 }
 
 function card(k, v) {
   return `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`;
 }
 
-function filesCard(share) {
+function filesCard(share, shares) {
   const ready = Boolean(share && share.ready && share.lan && share.lan[0]);
   const path = ready ? share.lan[0] : "";
   const mac = path ? smbUrl(path) : "";
   const how = `Windows: paste it into the File Explorer address bar. Mac: Finder, Go, Connect to Server, ${mac || "smb://…"}. Phone: the Files app, Connect to server.`;
-  const also = ready && share.name === "Documents"
-    ? `<p class="meta">Work and Media are the same address, with those names.</p>`
+  const also = ready && share.name === "files" && (shares || []).some((item) => item.name === "Documents")
+    ? `<p class="meta">Documents, Work, and Media are inside.</p>`
     : "";
   const body = ready
     ? `<div class="path-box"><code>${escapeHtml(path)}</code><button type="button" class="copy-button" id="copy-path" data-path="${escapeHtml(path)}" aria-label="Copy the files address">Copy</button></div>
@@ -315,7 +314,7 @@ async function load() {
 
   const owner = storage.data.owner || "";
   $("home").innerHTML = [
-    filesCard(filesShare(shares.data)),
+    filesCard(filesShare(shares.data), shares.data),
     awayCard(overlay.data, owner),
     disksCard(storage.data, red.length > 0),
   ].join("");
