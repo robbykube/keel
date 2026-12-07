@@ -3,6 +3,8 @@
 What each release changed, newest first. The current state of the app is in
 [activeContext.md](activeContext.md); this file is the history.
 
+- **v0.1.100 (2026-12-07):** A browser on the house network that has signed in once stays signed in after a restart. Until a person is saved, the first sign-in is admin. People are added in Settings on the Keel screen. Not yet installed.
+
 - **v0.1.94 (2026-11-23, not yet published):** Usability pass. See activeContext.md “Latest change”.
 
 - **v0.1.93 (2026-11-23):** While an app is opening, its card keeps a bar. The bar eases toward the end of the current step and stops just short of it until Keel finishes that step, so a long download keeps moving without saying it is done. The sentence still names the step. Not yet installed.

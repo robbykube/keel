@@ -61,16 +61,40 @@ fn from_loopback(request: &Request) -> bool {
         .unwrap_or(false)
 }
 
+fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
+    let prefix = format!("{name}=");
+    headers.get(COOKIE).and_then(|value| value.to_str().ok()).and_then(|cookies| {
+        cookies
+            .split(';')
+            .find_map(|cookie| cookie.trim().strip_prefix(&prefix))
+            .map(str::to_string)
+    })
+}
+
 fn session_from(headers: &HeaderMap) -> Option<String> {
-    headers
-        .get(COOKIE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|cookies| {
-            cookies
-                .split(';')
-                .find_map(|cookie| cookie.trim().strip_prefix("keel_session="))
-                .map(str::to_string)
-        })
+    cookie_value(headers, "keel_session")
+}
+
+fn client_ip(request: &Request) -> Option<IpAddr> {
+    request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|ConnectInfo(addr)| addr.ip())
+}
+
+fn on_house(from: IpAddr) -> bool {
+    crate::known::on_this_network(from, crate::router::house_address())
+}
+
+/// A browser that already signed in on this house network. The long-lived
+/// cookie is ignored from Away and from the public internet.
+fn remembered_who(request: &Request) -> Option<String> {
+    let token = cookie_value(request.headers(), "keel_house")?;
+    let ip = client_ip(request)?;
+    if !on_house(ip) {
+        return None;
+    }
+    crate::known::who(&token)
 }
 
 fn is_authorized(request: &Request) -> bool {
@@ -89,6 +113,7 @@ fn is_authorized(request: &Request) -> bool {
         .map(|token| token == expected)
         .unwrap_or(false)
         || session_from(request.headers()).is_some_and(|value| credential_ok(&value, &expected))
+        || remembered_who(request).is_some()
 }
 
 /// Whether this request may see what only a signed-in person sees: the
@@ -205,6 +230,31 @@ fn valid_id(id: &str) -> bool {
 
 pub fn session_cookie(session: &str) -> String {
     format!("keel_session={session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400")
+}
+
+fn append_cookie(headers: &mut HeaderMap, value: &str) -> Result<(), (StatusCode, String)> {
+    headers.append(
+        SET_COOKIE,
+        HeaderValue::from_str(value).map_err(|_| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "could not start the sign-in session".to_string(),
+            )
+        })?,
+    );
+    Ok(())
+}
+
+fn sign_in_headers(who: &str, from: IpAddr) -> Result<HeaderMap, (StatusCode, String)> {
+    let session = issue_session(who).map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let mut headers = HeaderMap::new();
+    append_cookie(&mut headers, &session_cookie(&session))?;
+    if on_house(from) {
+        if let Ok(token) = crate::known::remember(who) {
+            append_cookie(&mut headers, &crate::known::house_cookie(&token))?;
+        }
+    }
+    Ok(headers)
 }
 
 pub fn issue_session(who: &str) -> Result<String, String> {
@@ -355,15 +405,13 @@ pub fn poll(id: &str) -> RequestView {
     }
 }
 
-fn start_session(who: &str, visit: &str) -> Result<(HeaderMap, Json<serde_json::Value>), (StatusCode, String)> {
-    let session = issue_session(who).map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
+fn start_session(
+    who: &str,
+    visit: &str,
+    from: IpAddr,
+) -> Result<(HeaderMap, Json<serde_json::Value>), (StatusCode, String)> {
+    let headers = sign_in_headers(who, from)?;
     crate::people::remember(visit);
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        SET_COOKIE,
-        HeaderValue::from_str(&session_cookie(&session))
-            .map_err(|_| (StatusCode::BAD_REQUEST, "could not start the sign-in session".into()))?,
-    );
     let message = if who.is_empty() {
         "Signed in.".to_string()
     } else {
@@ -373,12 +421,13 @@ fn start_session(who: &str, visit: &str) -> Result<(HeaderMap, Json<serde_json::
 }
 
 pub async fn login(
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
     Json(req): Json<LoginRequest>,
 ) -> Result<(HeaderMap, Json<serde_json::Value>), (StatusCode, String)> {
     if !req.name.trim().is_empty() {
         let who = crate::people::sign_in(&req.name, &req.password)
             .map_err(|error| (StatusCode::UNAUTHORIZED, error))?;
-        return start_session(&who, &who);
+        return start_session(&who, &who, addr.ip());
     }
     if !token_configured() {
         return Err((
@@ -394,7 +443,7 @@ pub async fn login(
                 .into(),
         ));
     }
-    start_session("", "Admin token")
+    start_session("", "Admin token", addr.ip())
 }
 
 pub async fn create_sign_in(
@@ -445,6 +494,7 @@ pub async fn sign_in_requests(
 }
 
 pub async fn sign_in_status(
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
     Path(id): Path<String>,
 ) -> Result<(HeaderMap, Json<serde_json::Value>), (StatusCode, String)> {
     let (state, session) = match poll(&id) {
@@ -455,15 +505,12 @@ pub async fn sign_in_status(
     };
     let mut headers = HeaderMap::new();
     if let Some(session) = session {
-        headers.insert(
-            SET_COOKIE,
-            HeaderValue::from_str(&session_cookie(&session)).map_err(|_| {
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "could not start the sign-in session".to_string(),
-                )
-            })?,
-        );
+        append_cookie(&mut headers, &session_cookie(&session))?;
+        if on_house(addr.ip()) {
+            if let Ok(token) = crate::known::remember("") {
+                append_cookie(&mut headers, &crate::known::house_cookie(&token))?;
+            }
+        }
     }
     Ok((headers, Json(serde_json::json!({ "state": state }))))
 }
@@ -486,14 +533,19 @@ pub async fn answer_sign_in(
     Ok(Json(serde_json::json!({ "ok": true })))
 }
 
-/// What the sidebar shows. The Keel screen itself is always signed in; a
-/// browser elsewhere is signed in only while its session cookie is valid.
+/// What the sidebar shows. The Keel screen itself is always signed in. A
+/// browser elsewhere is signed in while its session lasts, or, on the house
+/// network, while Keel still remembers that browser.
 pub async fn session_state(request: Request) -> Json<serde_json::Value> {
     let signed_in = is_authorized(&request);
-    let who = session_from(request.headers())
-        .and_then(|session| session_who(&session))
+    let from_session = session_from(request.headers()).and_then(|session| session_who(&session));
+    let from_house = remembered_who(&request);
+    let who = from_session
+        .clone()
+        .filter(|name| !name.is_empty())
+        .or_else(|| from_house.clone().filter(|name| !name.is_empty()))
         .unwrap_or_default();
-    let can_sign_out = session_from(request.headers()).is_some_and(|session| session_who(&session).is_some());
+    let can_sign_out = from_session.is_some() || from_house.is_some();
     Json(serde_json::json!({ "signed_in": signed_in, "can_sign_out": can_sign_out, "who": who }))
 }
 
@@ -521,11 +573,15 @@ pub async fn sign_out(headers: HeaderMap) -> (HeaderMap, Json<serde_json::Value>
     if let Some(session) = session_from(&headers) {
         gate().sessions.remove(&session);
     }
+    if let Some(token) = cookie_value(&headers, "keel_house") {
+        crate::known::forget(&token);
+    }
     let mut reply = HeaderMap::new();
-    reply.insert(
+    reply.append(
         SET_COOKIE,
         HeaderValue::from_static("keel_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"),
     );
+    reply.append(SET_COOKIE, HeaderValue::from_static(crate::known::clear_house_cookie()));
     (reply, Json(serde_json::json!({ "ok": true })))
 }
 

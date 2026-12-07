@@ -18,6 +18,7 @@ mod inventory;
 mod issues;
 mod jitsi;
 mod jellyfin;
+mod known;
 mod launch;
 mod locked;
 mod logs;

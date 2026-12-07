@@ -186,14 +186,21 @@ fn check_book(book: &Book, name: &str, password: &str) -> Result<String, String>
     Ok(person.name.clone())
 }
 
+const FIRST_NAME: &str = "admin";
+const FIRST_PASSWORD: &str = "admin";
+
 fn add_to(book: &mut Book, name: &str, password: &str) -> Result<(String, bool), String> {
     let name = clean_name(name)?;
     clean_password(password)?;
+    add_saved(book, &name, password)
+}
+
+fn add_saved(book: &mut Book, name: &str, password: &str) -> Result<(String, bool), String> {
     let mut salt = [0u8; 16];
     getrandom::getrandom(&mut salt).map_err(|_| "Keel could not save that person. Try again.".to_string())?;
     let hash = stretch(password, &salt);
     let person = Person {
-        name: name.clone(),
+        name: name.to_string(),
         salt: hex_encode(&salt),
         hash: hex_encode(&hash),
     };
@@ -209,7 +216,7 @@ fn add_to(book: &mut Book, name: &str, password: &str) -> Result<(String, bool),
     }
     book.people.push(person);
     book.people.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
-    Ok((name, false))
+    Ok((name.to_string(), false))
 }
 
 fn note(book: &mut Book, name: &str) {
@@ -221,9 +228,22 @@ fn note(book: &mut Book, name: &str) {
     book.visits.truncate(VISIT_KEEP);
 }
 
+fn sign_in_at(path: &std::path::Path, name: &str, password: &str) -> Result<String, String> {
+    let mut book = load(path);
+    if book.people.is_empty() {
+        if name.trim().eq_ignore_ascii_case(FIRST_NAME) && password == FIRST_PASSWORD {
+            let (kept, _) = add_saved(&mut book, FIRST_NAME, FIRST_PASSWORD)?;
+            save(path, &book)?;
+            return Ok(kept);
+        }
+        return Err("Sign in as admin. You can change that later in Settings.".into());
+    }
+    check_book(&book, name, password)
+}
+
 pub fn sign_in(name: &str, password: &str) -> Result<String, String> {
     let _lock = file_lock();
-    check_book(&load(&people_path()), name, password)
+    sign_in_at(&people_path(), name, password)
 }
 
 pub fn add_person(name: &str, password: &str) -> Result<String, String> {
@@ -339,6 +359,30 @@ mod tests {
         assert!(text.contains("Robby"));
         let loaded = load(&path);
         assert_eq!(check_book(&loaded, "Robby", "correct horse").unwrap(), "Robby");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_first_sign_in_is_admin() {
+        let dir = std::env::temp_dir().join(format!(
+            "keel-admin-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("people.json");
+        assert!(sign_in_at(&path, "admin", "nope").is_err());
+        assert!(!path.exists());
+        assert_eq!(sign_in_at(&path, "Admin", "admin").unwrap(), "admin");
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(!text.contains("\"password\""));
+        assert!(sign_in_at(&path, "admin", "admin").is_ok());
+        assert!(sign_in_at(&path, "admin", "wrong").unwrap_err().contains("not right"));
+        let mut book = load(&path);
+        add_to(&mut book, "admin", "a longer password").unwrap();
+        save(&path, &book).unwrap();
+        assert!(sign_in_at(&path, "admin", "admin").is_err());
+        assert_eq!(sign_in_at(&path, "admin", "a longer password").unwrap(), "admin");
         let _ = fs::remove_dir_all(&dir);
     }
 }

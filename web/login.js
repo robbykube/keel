@@ -14,10 +14,19 @@ const afterSignIn = () => {
 };
 let waiting = null;
 
+if (!onThisComputer) {
+  fetch("/api/auth/session", { credentials: "same-origin" })
+    .then((res) => res.json())
+    .then((session) => {
+      if (session && session.can_sign_out) window.location.href = afterSignIn();
+    })
+    .catch(() => {});
+}
+
 if (onThisComputer) {
   personForm.hidden = true;
   localLogin.hidden = false;
-  lede.textContent = "This is the Keel computer. Add people in Settings. When another computer asks to sign in, press Allow on the notice.";
+  lede.textContent = "This is the Keel computer. Add people in Settings. When a browser asks to sign in for the first time, press Allow on the notice.";
   localLogin.addEventListener("click", () => { window.location.href = "/"; });
 }
 

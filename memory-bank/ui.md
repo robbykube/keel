@@ -36,9 +36,10 @@ Keel’s mapping in `web/chrome.js`:
   a dot and “All good”, “1 thing to look at” (or n things), or “Needs
   fixing”, with the version on the right; it links to Repair. Every page has
   `#health`, so the sidebar sits the same on every page. Its menu
-  opens upward. Signed in: Sign out (only for a browser session), Restart,
-  Shut down. Until then the menu is Sign in, so someone in the house cannot
-  shut the computer down from the page. Restart and Shut down confirm first.
+  opens upward. Signed in: Sign out (a browser session, or a browser Keel
+  remembers on the house network), Restart, Shut down. Until then the menu
+  is Sign in, so someone in the house cannot shut the computer down from the
+  page. Restart and Shut down confirm first.
 - Sign in hides from the sidebar once signed in (`/api/auth/session`).
 - Rest stays a Home link, not a sidebar row
 - **One window.** Not a browser tab per subsystem. Dashboard, Shares, Overlay,

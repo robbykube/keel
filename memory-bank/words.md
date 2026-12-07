@@ -21,7 +21,7 @@ Do not invent clever metaphors. Say what the thing is and what to do.
 | Look around | Check one computer you name. Not a search of every machine |
 | Open / closed | Like a computer: the app is on disk; running only when you need it |
 | Away | Same files, not on the house Wi‑Fi. The overlay is how you reach them |
-| Sign in | A name and password for the page. Settings on the Keel screen adds a person. The page records who signed in |
+| Sign in | A name and password for the page. Until a person is saved, the first sign-in is admin. Settings on the Keel screen can add a person or replace that password. The page records who signed in. A browser on the house network that has signed in once stays signed in, including after a restart. Sign out on that browser forgets it. Away asks again |
 | Keyboard on the screen | On the Keel screen, choosing a box that needs letters shows a keyboard. It goes away when you leave the box. A keyboard you plug in still works |
 | Download | Save that file to the phone or computer you are using. A folder is opened, not downloaded |
 | Try it on one disk | Ask one spinning disk in the USB box to sleep. If it is already asleep, Keel leaves the box to do that |
