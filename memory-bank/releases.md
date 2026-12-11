@@ -3,6 +3,8 @@
 What each release changed, newest first. The current state of the app is in
 [activeContext.md](activeContext.md); this file is the history.
 
+- **v0.1.105 (2026-12-11):** Karaoke on the Music card: prepared songs play full screen with the words lighting up; songs with timed lyrics can be tagged to prepare (the singer is taken out on this computer); songs without timed lyrics are greyed out. Songs page: Remove moves a song to Media/Music/.trash, and songs elsewhere in Media can be moved into Music. Listen shows a progress bar and runs each night for new songs. The DJ leans on lyrics themes and can leave out explicit lyrics. The memory guard can stop Music. Not yet installed; Karaoke's vocal remover is untested on the device.
+
 - **v0.1.104 (2026-12-11):** Music (Navidrome) plays Media/Music and keeps going song to song on a phone with the screen off; Watch skips Media/Music. The DJ on the Music card makes Party, Dinner, Focus, Romance and Sleep lists, or one from typed words, ordered along an energy curve; Listen measures songs on this computer (Essentia), then the offline music AI (moods, styles, CLAP) on PC-type computers with 6 GB or more. Open no longer asks "Sign in once"; with no saved sign-in it opens the app. Not yet installed; Navidrome sign-in, Essentia and the AI download are untested on the device.
 
 - **v0.1.103 (2026-12-07):** The starter share named files is removed once the real folders exist. Home shows the computer address, which already lists every folder. Not yet installed.
