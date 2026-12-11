@@ -3,6 +3,8 @@
 What each release changed, newest first. The current state of the app is in
 [activeContext.md](activeContext.md); this file is the history.
 
+- **v0.1.104 (2026-12-11):** Music (Navidrome) plays Media/Music and keeps going song to song on a phone with the screen off; Watch skips Media/Music. The DJ on the Music card makes Party, Dinner, Focus, Romance and Sleep lists, or one from typed words, ordered along an energy curve; Listen measures songs on this computer (Essentia), then the offline music AI (moods, styles, CLAP) on PC-type computers with 6 GB or more. Open no longer asks "Sign in once"; with no saved sign-in it opens the app. Not yet installed; Navidrome sign-in, Essentia and the AI download are untested on the device.
+
 - **v0.1.103 (2026-12-07):** The starter share named files is removed once the real folders exist. Home shows the computer address, which already lists every folder. Not yet installed.
 
 - **v0.1.102 (2026-12-07):** The share named files is the Files disk, so Documents, Work, and Media are inside `\\ip\files`. The starter readme is no longer that share. Not yet installed.
