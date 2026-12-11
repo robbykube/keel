@@ -76,7 +76,7 @@ if ! command -v curl >/dev/null 2>&1; then
 fi
 house=$(house_of)
 printf '%s\n' "$house" | awk -F. 'NF==4 && $1!~/^(0|127)$/ && !($1==169 && $2==254) && !($1==100 && $2>=64 && $2<=127) { ok=1 } END { exit ok?0:1 }' || fail "Keel could not see the house network, so the front door did not start."
-if ! /usr/local/bin/caddy version 2>/dev/null | grep -q "v$ver"; then
+if ! /usr/local/bin/caddy version 2>/dev/null | grep -q '^v'; then
   mark 40 "Downloading the front door."
   case "$(uname -m)" in
     aarch64|arm64)

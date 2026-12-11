@@ -213,7 +213,7 @@ mod tests {
     fn light_mail_is_snappymail_with_the_providers_written() {
         let script = super::light_setup_script("mail.klaingar.com");
         assert!(script.contains("host='mail.klaingar.com'"));
-        assert!(script.contains("image=docker.io/djmaze/snappymail:v2.38.2"));
+        assert!(script.contains("image=docker.io/djmaze/snappymail:latest"));
         assert!(script.contains("-p 127.0.0.1:3000:8888"));
         assert!(script.contains("--memory 256m"));
         assert!(script.contains("provider imap.gmail.com 993 1 smtp.gmail.com 465 1 gmail.com googlemail.com"));
@@ -239,7 +239,7 @@ mod tests {
     fn mail_uses_the_pinned_program_and_keeps_the_profile_here() {
         let script = setup_script("mail.klaingar.com");
         assert!(script.contains("host='mail.klaingar.com'"));
-        assert!(script.contains("lscr.io/linuxserver/thunderbird:1140.17.0"));
+        assert!(script.contains("lscr.io/linuxserver/thunderbird:latest"));
         assert!(script.contains("CUSTOM_USER=mail"));
         assert!(script.contains("PASSWORD=\"$pagepass\""));
         assert!(script.contains("chmod 0600 \"$cfg/page.pass\""));

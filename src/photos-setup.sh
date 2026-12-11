@@ -1,7 +1,7 @@
 set -uo pipefail
 owned='__KEEL_OWNED__'
 cfg=/var/lib/immich
-photos=/srv/keel/files/Media/Photos
+media=/srv/keel/files/Media
 log="$cfg/setup.log"
 fail() { echo "$1" >&2; exit 1; }
 # Temporary space filled up, and a new program could not start.
@@ -41,10 +41,10 @@ json_access() {
   printf '%s' "$1" | sed -n 's/.*"accessToken"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1
 }
 mark 8 "Opening Photos."
-if [ ! -d /srv/keel/files/Media ]; then
+if [ ! -d "$media" ]; then
   fail "Set up the Files disk first. Pictures live in Media."
 fi
-install -d -m 0755 "$photos" "$cfg/library" "$cfg/cache" "$cfg/postgres" /run/keel
+install -d -m 0755 "$media" "$cfg/library" "$cfg/cache" "$cfg/postgres" /run/keel
 if ! command -v podman >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v openssl >/dev/null 2>&1; then
   mark 16 "Installing the program that shows pictures."
   apt-get update -o Acquire::ForceIPv4=true >"$log" 2>&1 || fail "Keel could not download Photos. Check the network and try again."
@@ -58,8 +58,8 @@ else
   printf '%s\n' "$dbpass" > "$cfg/db.pass"
   chmod 0600 "$cfg/db.pass"
 fi
-server=ghcr.io/immich-app/immich-server:v3.2.2
-learn=ghcr.io/immich-app/immich-machine-learning:v3.2.2
+server=ghcr.io/immich-app/immich-server:v3
+learn=ghcr.io/immich-app/immich-machine-learning:v3
 cache=docker.io/valkey/valkey:9@sha256:70739f85ad2ee01a726a965584a0f94895f01b0c60b3cc8b0aeef11eaa6888cf
 db=ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
 missing=0
@@ -183,7 +183,7 @@ podman run -d --name keel-photos-server --network keel-photos --network-alias im
   -e IMMICH_MACHINE_LEARNING_URL=http://immich-machine-learning:3003 \
   -e TZ=UTC \
   -v "$cfg/library:/data" \
-  -v "$photos:/photos:ro" \
+  -v "$media:/photos:ro" \
   "$server" >"$log" 2>&1 || start_fail
 mark 82 "Waiting for the pictures page."
 up=0

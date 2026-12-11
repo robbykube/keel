@@ -80,7 +80,7 @@ if ! command -v podman >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; the
 fi
 house=$(house_of)
 printf '%s\n' "$house" | awk -F. 'NF==4 && $1!~/^(0|127)$/ && !($1==169 && $2==254) && !($1==100 && $2>=64 && $2<=127) { ok=1 } END { exit ok?0:1 }' || fail "Keel could not see the house network, so Names did not start."
-image=docker.io/technitium/dns-server:15.6.2
+image=docker.io/technitium/dns-server:latest
 if ! podman image exists "$image" >/dev/null 2>&1; then
   mark 45 "Downloading Names. This can take a while."
   podman pull "$image" >"$log" 2>&1 || fail "Keel could not download Names. Check the network and try again."
@@ -88,13 +88,20 @@ else
   mark 45 "Opening Names."
 fi
 mark 75 "Starting Names."
+refresh=no
 if podman container exists keel-names >/dev/null 2>&1; then
-  install_unit
-  systemctl reset-failed keel-names.service >/dev/null 2>&1 || true
-  systemctl start keel-names.service >"$log" 2>&1 || true
-  wait_ready 15 || true
-  if page_ok "http://127.0.0.1:5380/"; then
-    open_house && wait_ready 40 || true
+  old_image=$(podman inspect --format '{{.Image}}' keel-names 2>/dev/null || true)
+  new_image=$(podman image inspect --format '{{.Id}}' "$image" 2>/dev/null || true)
+  [ -n "$old_image" ] && [ "$old_image" != "$new_image" ] && refresh=yes
+  if [ "$refresh" = no ]; then
+    install_unit
+    systemctl reset-failed keel-names.service >/dev/null 2>&1 || true
+    systemctl start keel-names.service >"$log" 2>&1 || true
+    wait_ready 15 || true
+    if page_ok "http://127.0.0.1:5380/"; then
+      open_house && wait_ready 40 || true
+    fi
+    exit 0
   fi
 fi
 # The last setup answered on this computer and not on the house address.
@@ -104,7 +111,7 @@ fi
 systemctl stop keel-names.service >/dev/null 2>&1 || true
 rm -f "$cfg/installed"
 podman rm -f keel-names >"$log" 2>&1 || true
-rm -rf "$cfg/config"
+if [ "$refresh" = no ]; then rm -rf "$cfg/config"; fi
 install -d -m 0755 "$cfg/config"
 install_unit
 if ! podman create --name keel-names --hostname keel-names --network host \

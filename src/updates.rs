@@ -1099,7 +1099,7 @@ fn clear_result() {
     let _ = fs::remove_file(data_dir().join("updates").join("result"));
 }
 
-fn write_update_progress(state: &str, stage: &str, percent: u8, message: &str) {
+pub(crate) fn write_update_progress(state: &str, stage: &str, percent: u8, message: &str) {
     let path = data_dir().join("updates").join("progress.json");
     let Some(parent) = path.parent() else {
         return;
@@ -1120,6 +1120,27 @@ fn write_update_progress(state: &str, stage: &str, percent: u8, message: &str) {
     if fs::write(&temp, body).is_ok() {
         let _ = fs::rename(temp, path);
     }
+}
+
+/// Requests installation of the latest release after the normal release
+/// check has verified its signature and confirmed that this host can apply it.
+pub async fn queue_automatic() -> Result<String, String> {
+    if !cfg!(target_os = "linux") || Path::new("/run/live/medium").exists() {
+        return Ok("Automatic Keel updates are unavailable on a live USB.".into());
+    }
+    let status = check().await;
+    if status.state != "checked" {
+        return Err(status.message);
+    }
+    if !status.update_available {
+        return Ok("Keel is already on the latest signed release.".into());
+    }
+    if !status.can_apply {
+        return Err(status.message);
+    }
+    write_request("apply")?;
+    write_update_progress("queued", "queued", 1, "A signed Keel update is queued and will start shortly.");
+    Ok("The signed Keel update is queued.".into())
 }
 
 fn sync_file(path: &Path) -> Result<(), String> {

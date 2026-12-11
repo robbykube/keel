@@ -44,6 +44,7 @@ pub const APPS: &[App] = &[
     App { id: "watch", title: "Watch", port: 9482, upstream: 8096 },
     App { id: "papers", title: "Papers", port: 9483, upstream: 1221 },
     App { id: "mail", title: "Mail", port: 9484, upstream: 3000 },
+    App { id: "music", title: "Music", port: 9485, upstream: 4533 },
     App { id: "video", title: "Video", port: 0, upstream: 0 },
     App { id: "passwords", title: "Passwords", port: 0, upstream: 0 },
 ];
@@ -62,9 +63,6 @@ pub struct Launch {
     /// The app only works on a locked page (camera, the vault).
     pub secure: bool,
     pub message: String,
-    /// Keel has no sign-in for this app yet: the window asks once. The word
-    /// for the account (Email or Name); empty when nothing is asked.
-    pub ask: String,
     /// The app must start again first (Papers learns a new address only when
     /// it starts). The window closes it and opens it again.
     pub restart: bool,
@@ -84,13 +82,13 @@ enum Entry {
 
 fn entry(id: &str) -> Entry {
     match id {
-        "photos" | "papers" | "watch" => Entry::Account,
+        "photos" | "papers" | "watch" | "music" => Entry::Account,
         "mail" if !crate::versions::light("mail") => Entry::Gate,
         _ => Entry::Plain,
     }
 }
 
-/// The word the window uses for the account when it asks once.
+/// The word for the account in Settings' saved sign-ins.
 fn account_word(id: &str) -> &'static str {
     match id {
         "papers" => "Email",
@@ -178,13 +176,11 @@ pub fn launch(id: &str, host: &str, ready_address: &str) -> Launch {
             ..Default::default()
         };
     }
+    // Keel has no sign-in for this app (one set up before Keel made the
+    // account): open it straight away, and the app keeps its own sign-in in
+    // the browser. Settings can still give Keel the sign-in.
     if how == Entry::Account && creds(spec.id).is_none() {
-        return Launch {
-            plain,
-            message: format!("Sign in to {} once. Keel keeps the sign-in on this computer, so Open goes straight in next time.", spec.title),
-            ask: account_word(spec.id).into(),
-            ..Default::default()
-        };
+        return Launch { ok: true, url: plain.clone(), plain, ..Default::default() };
     }
     let url = match (how != Entry::Plain).then(|| new_ticket(spec.id)).flatten() {
         Some(ticket) => format!("http://{host}:{}/keel-open/{ticket}", spec.port),
@@ -276,7 +272,7 @@ pub struct RememberedSignIn {
 /// Only list user-supplied sign-ins. Keel-generated app credentials stay out
 /// of this manager and are handled by the app's own card.
 pub fn remembered_signins() -> Vec<RememberedSignIn> {
-    ["photos", "papers", "watch"]
+    ["photos", "papers", "watch", "music"]
         .into_iter()
         .filter_map(|id| {
             let spec = app(id)?;
@@ -320,6 +316,7 @@ pub async fn remember(id: &str, user: &str, password: &str) -> Result<String, St
         "photos" => photos_login(&cred).await.is_some(),
         "papers" => papers_login(&cred).await.is_some(),
         "watch" => watch_login(&cred).await.is_some(),
+        "music" => music_login(&cred).await.is_some(),
         _ => false,
     };
     if !works {
@@ -430,6 +427,7 @@ fn stop_parts(id: &str) -> Option<(&'static str, &'static [&'static str], &'stat
         "watch" => ("keel-watch.service", &["keel-jellyfin"], "/run/keel/jellyfin.json"),
         "papers" => ("keel-papers.service", &["keel-papers"], "/run/keel/papers.json"),
         "mail" => ("keel-mail.service", &["keel-mail"], "/run/keel/mail.json"),
+        "music" => ("keel-music.service", &["keel-music"], "/run/keel/music.json"),
         "passwords" => ("keel-passwords.service", &["keel-passwords"], "/run/keel/passwords.json"),
         _ => return None,
     })
@@ -487,10 +485,12 @@ pub fn running() -> Vec<&'static str> {
     let names: Vec<&str> = line.strip_prefix("up").unwrap_or("").split_whitespace().collect();
     let mut up = Vec::new();
     for (id, main) in [
+        ("names", "keel-names"),
         ("photos", "keel-photos-server"),
         ("watch", "keel-jellyfin"),
         ("papers", "keel-papers"),
         ("mail", "keel-mail"),
+        ("music", "keel-music"),
         ("passwords", "keel-passwords"),
     ] {
         if names.contains(&main) {
@@ -523,6 +523,10 @@ pub async fn hand_off(UrlPath(ticket): UrlPath<String>) -> Response {
         ("papers", Some(cred)) => to_app(papers_login(&cred).await.unwrap_or_default()),
         ("watch", Some(cred)) => match watch_login(&cred).await {
             Some(signed) => watch_page(&signed),
+            None => to_app(Vec::new()),
+        },
+        ("music", Some(cred)) => match music_login(&cred).await {
+            Some(signed) => music_page(&signed),
             None => to_app(Vec::new()),
         },
         ("mail", _) => to_app(new_gate(id).into_iter().collect()),
@@ -644,6 +648,71 @@ pub(crate) fn watch_page(signed: &WatchSignIn) -> Response {
         server = signed.server,
         user = signed.user,
         token = signed.token,
+    );
+    let mut response = (StatusCode::OK, [(header::CONTENT_TYPE, "text/html; charset=utf-8")], page).into_response();
+    response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
+/// What Music (Navidrome) answers to a sign-in, as its page keeps it.
+pub(crate) struct MusicSignIn {
+    token: String,
+    id: String,
+    name: String,
+    username: String,
+    admin: bool,
+    salt: String,
+    subsonic: String,
+}
+
+/// Signs in to Music (Navidrome) as the house account.
+async fn music_login(cred: &Cred) -> Option<MusicSignIn> {
+    let answer = http()?
+        .post("http://127.0.0.1:4533/auth/login")
+        .json(&serde_json::json!({ "username": cred.user, "password": cred.password }))
+        .send()
+        .await
+        .ok()?;
+    if !answer.status().is_success() {
+        return None;
+    }
+    let body: serde_json::Value = answer.json().await.ok()?;
+    let text = |key: &str| body.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let signed = MusicSignIn {
+        token: text("token"),
+        id: text("id"),
+        name: text("name"),
+        username: text("username"),
+        admin: body.get("isAdmin").and_then(|v| v.as_bool()).unwrap_or(false),
+        salt: text("subsonicSalt"),
+        subsonic: text("subsonicToken"),
+    };
+    (safe_token(&signed.token) && safe_token(&signed.id)).then_some(signed)
+}
+
+/// Music keeps its sign-in in the browser too: a tiny page on Music's own
+/// address writes it where Navidrome's page reads it, then opens Music.
+pub(crate) fn music_page(signed: &MusicSignIn) -> Response {
+    let keep = serde_json::json!({
+        "token": signed.token,
+        "userId": signed.id,
+        "name": signed.name,
+        "username": signed.username,
+        "role": if signed.admin { "admin" } else { "regular" },
+        "subsonic-salt": signed.salt,
+        "subsonic-token": signed.subsonic,
+        "is-authenticated": "true",
+    });
+    // A name could hold "</script>": keep < out of the page.
+    let keep = keep.to_string().replace('<', "\\u003c");
+    let page = format!(
+        r#"<!doctype html><meta charset="utf-8"><title>Music</title><script>
+(function () {{
+  var keep = {keep};
+  try {{ Object.keys(keep).forEach(function (k) {{ localStorage.setItem(k, keep[k]); }}); }} catch (e) {{}}
+  location.replace("/app/");
+}})();
+</script>"#
     );
     let mut response = (StatusCode::OK, [(header::CONTENT_TYPE, "text/html; charset=utf-8")], page).into_response();
     response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -865,7 +934,7 @@ mod tests {
         assert!(!script.contains("podman rm"));
         let watch = stop_script("", stop_parts("watch").unwrap().1);
         assert!(!watch.contains("systemctl"));
-        for id in ["photos", "watch", "papers", "mail", "passwords"] {
+        for id in ["photos", "watch", "music", "papers", "mail", "passwords"] {
             assert!(stop_parts(id).is_some(), "{id}");
         }
     }
@@ -893,6 +962,26 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers().get(header::CACHE_CONTROL).unwrap(), "no-store");
         assert!(!safe_token("a\"</script>"));
+    }
+
+    #[tokio::test]
+    async fn music_s_page_writes_its_sign_in_and_opens_music() {
+        let signed = MusicSignIn {
+            token: "tok".into(),
+            id: "u1".into(),
+            name: "</script><b>".into(),
+            username: "house".into(),
+            admin: true,
+            salt: "s".into(),
+            subsonic: "t".into(),
+        };
+        let response = music_page(&signed);
+        assert_eq!(response.headers().get(header::CACHE_CONTROL).unwrap(), "no-store");
+        let body = axum::body::to_bytes(response.into_body(), 10_000).await.unwrap();
+        let page = String::from_utf8(body.to_vec()).unwrap();
+        assert!(page.contains(r#""token":"tok""#) && page.contains(r#""is-authenticated":"true""#));
+        assert!(page.contains(r#""role":"admin""#) && page.contains("/app/"));
+        assert_eq!(page.matches("</script>").count(), 1);
     }
 
     #[test]

@@ -6,7 +6,7 @@ set -uo pipefail
 host='__KEEL_HOST__'
 cfg=/var/lib/snappymail
 log=/var/lib/keel-mail-light.log
-image=docker.io/djmaze/snappymail:v2.38.2
+image=docker.io/djmaze/snappymail:latest
 fail() { echo "$1" >&2; exit 1; }
 mark() {
   install -d -m 0755 /run/keel

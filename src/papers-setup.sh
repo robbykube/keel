@@ -37,7 +37,7 @@ origins="http://127.0.0.1:9483,$base${away:+,http://$away:9483},https://$host"
 # The first time, Keel makes the house account itself, so Open signs in.
 first=yes
 [ -f "$cfg/installed" ] && first=no
-image=ghcr.io/papra-hq/papra:26.7.1-root
+image=ghcr.io/papra-hq/papra:latest-root
 if ! podman image exists "$image" >/dev/null 2>&1; then
   mark 50 "Downloading Papers. This can take a while."
   podman pull "$image" >"$log" 2>&1 || fail "Keel could not download Papers. Check the network and try again."

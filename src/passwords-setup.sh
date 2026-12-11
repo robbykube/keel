@@ -31,7 +31,7 @@ if ! command -v podman >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; the
   apt-get update -o Acquire::ForceIPv4=true >"$log" 2>&1 || fail "Keel could not download Passwords. Check the network and try again."
   DEBIAN_FRONTEND=noninteractive apt-get install -y -o Acquire::ForceIPv4=true podman curl >"$log" 2>&1 || fail "Keel could not install Passwords. Try Open again."
 fi
-vault=docker.io/vaultwarden/server:1.37.4
+vault=docker.io/vaultwarden/server:latest
 if ! podman image exists "$vault" >/dev/null 2>&1; then
   mark 50 "Downloading Passwords. This can take a while."
   podman pull "$vault" >"$log" 2>&1 || fail "Keel could not download Passwords. Check the network and try again."

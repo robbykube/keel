@@ -18,6 +18,7 @@ let shownPlain = "";
 const APPS = {
   photos: { title: "Photos", path: "/api/apps/immich" },
   watch: { title: "Watch", path: "/api/apps/jellyfin" },
+  music: { title: "Music", path: "/api/apps/navidrome" },
   papers: { title: "Papers", path: "/api/apps/papra" },
   mail: { title: "Mail", path: "/api/apps/thunderbird" },
   passwords: { title: "Passwords", path: "/api/apps/vaultwarden" },
@@ -88,8 +89,6 @@ $("frame-retry").addEventListener("click", () => {
 // One sentence and a bar while the app starts (ui.md).
 let shown = 0;
 const waitFor = (title, message, percent) => {
-  $("ask").hidden = true;
-  $("wait").classList.remove("asking");
   $("wait").hidden = false;
   frame.hidden = true;
   $("wait-title").textContent = title;
@@ -104,8 +103,6 @@ const waitFor = (title, message, percent) => {
 const failed = (title, said) => {
   window.clearTimeout(frameTimer);
   frameFailure.hidden = true;
-  $("ask").hidden = true;
-  $("wait").classList.remove("asking");
   $("wait").hidden = false;
   frame.hidden = true;
   $("wait-title").textContent = title;
@@ -131,68 +128,6 @@ const json = async (path, init) => {
 };
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
-
-// Keel has no sign-in for this app yet: ask once, and Keel keeps it.
-const askOnce = (id, spec, launch) => {
-  $("wait").hidden = false;
-  $("wait").classList.add("asking");
-  frame.hidden = true;
-  $("wait-title").textContent = spec.title;
-  $("wait-message").textContent = launch.message || `Sign in to ${spec.title} once.`;
-  $("wait-bar").hidden = true;
-  $("wait-actions").hidden = true;
-  $("ask").hidden = false;
-  $("ask-word").textContent = launch.ask || "Name";
-  $("ask-user").type = launch.ask === "Email" ? "email" : "text";
-  $("ask-status").textContent = "";
-  $("ask-skip").href = launch.plain || "#";
-  $("ask-skip").onclick = (event) => {
-    event.preventDefault();
-    show(launch.plain, launch.plain);
-  };
-  $("ask").onsubmit = async (event) => {
-    event.preventDefault();
-    $("ask-go").disabled = true;
-    $("ask-status").textContent = "Checking with " + spec.title + ".";
-    try {
-      const { data } = await json(`/api/apps/${id}/remember`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user: $("ask-user").value, password: $("ask-pass").value }),
-      });
-      if (!data.ok) {
-        $("ask-status").textContent = data.message || `${spec.title} did not accept that.`;
-        return;
-      }
-      $("ask-pass").value = "";
-      await openApp(id);
-    } catch (error) {
-      $("ask-status").textContent = String(error.message || error);
-    } finally {
-      $("ask-go").disabled = false;
-    }
-  };
-  // On the Keel screen, focus would raise the keys over the sentence before
-  // it is read; there the person taps the box.
-  if (!document.body.classList.contains("keel-screen")) $("ask-user").focus();
-};
-
-// On the Keel screen (where the keyboard appears) the form keeps room below
-// it all the time, so the keys opening or closing never move the buttons.
-if (["127.0.0.1", "localhost", "::1"].includes(location.hostname.replace(/^\[|\]$/g, ""))) {
-  document.body.classList.add("keel-screen");
-}
-
-// On the Keel screen the keyboard rises over the window: leave it room and
-// keep the box being typed in above it.
-document.addEventListener("focusin", (event) => {
-  if (!event.target.closest || !event.target.closest("#ask")) return;
-  window.setTimeout(() => {
-    const board = document.querySelector(".screen-keyboard");
-    if (board && !board.hidden) document.body.style.setProperty("--keyboard-room", `${board.offsetHeight + 16}px`);
-    event.target.closest("label").scrollIntoView({ block: "start" });
-  }, 60);
-});
 
 let restarted = false;
 
@@ -274,10 +209,6 @@ async function openApp(id) {
       await json(`/api/apps/${id}/stop`, { method: "POST" });
       shown = 0;
       await openApp(id);
-      return;
-    }
-    if (launch.ask) {
-      askOnce(id, spec, launch);
       return;
     }
     if (!res.ok || !launch.ok) {

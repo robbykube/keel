@@ -87,11 +87,16 @@ under a slim bar: Back, the app's name, New tab, Full screen. A failure says
     answers with Mail's password for Mail only. Without the cookie the port
     says “Open Mail from Keel's Apps page.” Light Mail (SnappyMail) signs in
     with your own email account, so Keel does not.
-  - **Sign in once.** Where Keel did not make the account (Watch or Papers
-    you set up yourself), the window asks once for the name or email and
-    password, checks them with the app (`POST /api/apps/{id}/remember`), and
-    keeps them only if the app accepts them (root, 0600, in
-    `/var/lib/keel/signin/`). “Open without” skips it.
+  - Music (Navidrome, port 9485 → 4533): on first open Keel makes `house`
+    via `/auth/createAdmin` and keeps it in `/var/lib/keel/signin/music.json`.
+    The hand-off page writes Navidrome's localStorage keys (`token`, `userId`,
+    `subsonic-salt`, …) and opens `/app/`. Library is `Media/Music` only; a
+    `.ignore` there keeps those songs out of Watch.
+  - **No sign-in saved: Open goes straight in** (2026-12-11). The window no
+    longer asks “Sign in once” with “Open without”; the app shows its own
+    sign-in and keeps it in the browser. Settings → saved sign-ins can still
+    give Keel the password (`POST /api/apps/{id}/remember`, root 0600 in
+    `/var/lib/keel/signin/`).
   - Passwords never signs in for you: the vault's master password stays
     yours. Video has no sign-in.
 - Photos and Mail cards no longer put a password in their sentence; it was

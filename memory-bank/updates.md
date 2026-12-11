@@ -3,6 +3,23 @@
 **Status:** signed program updates are implemented. Whole-disk A/B slots are
 still this design, and they are not built.
 
+## Automatic updates
+
+Installed Linux machines enable automatic updates by default; Settings can
+pause them. Keel waits 15 minutes after start, then checks daily. For installed
+apps it follows the vendor's stable image channel (and Tailscale's stable
+track), updates Caddy to the vendor's latest stable build, pulls only images
+whose digest changed, and recreates only changed apps that were already running.
+Parked apps use the pulled image the next time they open. The light Galène
+program ships with Keel, so it arrives in a signed Keel release. Immich stays
+on its current major (`v3`) channel and its database image remains pinned.
+Keel itself is installed only from a signed GitHub release and uses the
+existing boot rollback.
+
+Automatic app updates do not yet have data rollback if an upstream app
+migration fails. Review app logs and the existing Keel data copies before
+attempting a manual downgrade.
+
 What works now:
 
 - GitHub Actions publishes `keel-linux-amd64-vX.Y.Z.tar.gz` and

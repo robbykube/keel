@@ -18,6 +18,9 @@ mod inventory;
 mod issues;
 mod jitsi;
 mod jellyfin;
+mod music;
+mod dj;
+mod dj_listen;
 mod known;
 mod launch;
 mod locked;
@@ -46,6 +49,7 @@ mod spindown;
 mod storage;
 mod store;
 mod updates;
+mod auto_updates;
 mod wake;
 
 use std::net::{IpAddr, SocketAddr};
@@ -143,6 +147,12 @@ async fn main() {
         )
         .route("/api/updates", get(updates_status).layer(axum::middleware::from_fn(auth::require_admin)))
         .route("/api/updates/progress", get(updates_progress).layer(axum::middleware::from_fn(auth::require_admin)))
+        .route(
+            "/api/updates/automatic",
+            get(auto_updates::preference)
+                .post(auto_updates::save_preference)
+                .layer(axum::middleware::from_fn(auth::require_admin)),
+        )
         .route(
             "/api/updates/install",
             post(updates_install).layer(axum::middleware::from_fn(auth::require_admin)),
@@ -391,6 +401,21 @@ async fn main() {
             "/api/apps/jellyfin/install",
             post(jellyfin_install).layer(axum::middleware::from_fn(auth::require_admin)),
         )
+        .route("/api/apps/navidrome", get(music_status))
+        .route(
+            "/api/apps/navidrome/install",
+            post(music_install).layer(axum::middleware::from_fn(auth::require_admin)),
+        )
+        .route(
+            "/api/music/dj",
+            post(music_dj).layer(axum::middleware::from_fn(auth::require_admin)),
+        )
+        .route(
+            "/api/music/listen",
+            get(music_listen_status)
+                .post(music_listen)
+                .layer(axum::middleware::from_fn(auth::require_admin)),
+        )
         .route("/api/apps/papra", get(papers_status))
         .route(
             "/api/apps/papra/install",
@@ -536,6 +561,13 @@ async fn main() {
                     }
                 })
                 .await;
+            });
+            tokio::spawn(async {
+                tokio::time::sleep(std::time::Duration::from_secs(15 * 60)).await;
+                loop {
+                    crate::auto_updates::run().await;
+                    tokio::time::sleep(std::time::Duration::from_secs(24 * 60 * 60)).await;
+                }
             });
             crate::names::open_shared();
             state
@@ -1796,6 +1828,53 @@ async fn answer_copy(
         })
 }
 
+async fn music_status() -> Json<crate::music::Status> {
+    Json(crate::music::view())
+}
+
+async fn music_install() -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<serde_json::Value>)> {
+    match crate::music::start() {
+        Ok(status) => Ok((
+            if status.ready { StatusCode::OK } else { StatusCode::ACCEPTED },
+            Json(serde_json::json!({
+                "ok": true,
+                "ready": status.ready,
+                "address": status.address,
+                "message": status.message,
+                "state": status.state,
+                "percent": status.percent,
+                "allowed": status.allowed,
+            })),
+        )),
+        Err(message) => Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "ok": false, "message": message })),
+        )),
+    }
+}
+
+/// The DJ: a Party, Dinner, or Focus list in Music.
+async fn music_dj(Json(ask): Json<crate::dj::Ask>) -> (StatusCode, Json<serde_json::Value>) {
+    match crate::dj::make(ask).await {
+        Ok(made) => (StatusCode::OK, Json(serde_json::json!(made))),
+        Err(message) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "ok": false, "message": message }))),
+    }
+}
+
+/// How far Keel has got listening to the songs in Media/Music.
+async fn music_listen_status() -> Json<crate::dj_listen::Status> {
+    Json(tokio::task::spawn_blocking(crate::dj_listen::view).await.unwrap_or_default())
+}
+
+/// Listen: measure the songs not heard yet, in the background.
+async fn music_listen() -> (StatusCode, Json<serde_json::Value>) {
+    match tokio::task::spawn_blocking(crate::dj_listen::start).await {
+        Ok(Ok(status)) => (StatusCode::ACCEPTED, Json(serde_json::json!(status))),
+        Ok(Err(message)) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "state": "error", "message": message }))),
+        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "state": "error", "message": "Keel could not start listening." }))),
+    }
+}
+
 async fn jellyfin_status() -> Json<crate::jellyfin::Status> {
     Json(crate::jellyfin::view())
 }
@@ -1954,6 +2033,7 @@ async fn app_launch(Path(id): Path<String>, headers: axum::http::HeaderMap) -> (
         let (ready, address) = match id.as_str() {
             "photos" => { let s = crate::photos::view(); (s.ready, s.address) }
             "watch" => { let s = crate::jellyfin::view(); (s.ready, s.address) }
+            "music" => { let s = crate::music::view(); (s.ready, s.address) }
             "papers" => { let s = crate::papers::view(); (s.ready, s.address) }
             "mail" => { let s = crate::mail::view(); (s.ready, s.address) }
             "passwords" => { let s = crate::passwords::view(); (s.ready, s.address) }

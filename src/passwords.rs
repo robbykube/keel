@@ -235,7 +235,7 @@ mod tests {
     #[test]
     fn the_setup_pins_the_program_and_keeps_it_off_the_house_address() {
         let script = setup_script("passwords.klaingar.com", false);
-        assert!(script.contains("docker.io/vaultwarden/server:1.37.4"));
+        assert!(script.contains("docker.io/vaultwarden/server:latest"));
         assert!(script.contains("host='passwords.klaingar.com'"));
         assert!(script.contains("close='no'"));
         assert!(script.contains("DOMAIN=\"https://$host\""));

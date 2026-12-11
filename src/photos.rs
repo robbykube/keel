@@ -229,16 +229,16 @@ mod tests {
     fn photos_use_the_pinned_program_and_the_media_folder() {
         let script = setup_script("klaingar.com");
         assert!(script.contains("owned='klaingar.com'"));
-        assert!(script.contains("ghcr.io/immich-app/immich-server:v3.2.2"));
-        assert!(script.contains("ghcr.io/immich-app/immich-machine-learning:v3.2.2"));
+        assert!(script.contains("ghcr.io/immich-app/immich-server:v3"));
+        assert!(script.contains("ghcr.io/immich-app/immich-machine-learning:v3"));
         assert!(script.contains("docker.io/valkey/valkey:9@sha256:70739f85ad2ee01a726a965584a0f94895f01b0c60b3cc8b0aeef11eaa6888cf"));
         assert!(script.contains("Downloading the Photos program, part "));
         assert!(script.contains("Your pictures stay in Media."));
         assert!(script.contains("ran out of room to start Photos"));
         assert!(script.contains("journalctl --vacuum-size=8M"));
         assert!(!script.contains("Downloading Photos."));
-        assert!(script.contains("photos=/srv/keel/files/Media/Photos"));
-        assert!(script.contains("\"$photos:/photos:ro\""));
+        assert!(script.contains("media=/srv/keel/files/Media"));
+        assert!(script.contains("\"$media:/photos:ro\""));
         assert!(script.contains("-p 127.0.0.1:2283:2283"));
         assert!(!script.contains("/api/nginx/proxy-hosts"));
         assert!(!script.contains("0.0.0.0"));

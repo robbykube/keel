@@ -27,6 +27,8 @@
       <section class="settings-card" id="updates-card">
         <h2>Updates <button type="button" class="help" data-tip="Keel installs published releases from GitHub, not every change. If a new version does not start, the previous one comes back by itself." aria-label="What is this?" aria-expanded="false">?</button></h2>
         <div class="lede" id="updates">Checking for a Keel update…</div>
+        <div class="form"><label class="check"><input type="checkbox" id="automatic-updates" /> Install app and Keel updates automatically</label></div>
+        <p class="meta" id="automatic-updates-message">Automatic updates check once a day. Apps or the front door may restart briefly; Away may reconnect.</p>
       <div id="update-progress" hidden>
         <p class="install-message" id="update-progress-message" aria-live="polite"></p>
         <div class="install-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -86,7 +88,7 @@
         <p>Keel can remember sign-ins for Photos, Papers, and Watch on this computer. Passwords are never shown here.</p>
         <ul id="app-signins-list"><li>Checking saved sign-ins.</li></ul>
         <form class="form" id="app-signin-form">
-          <label>App <select id="app-signin-app"><option value="photos">Photos</option><option value="papers">Papers</option><option value="watch">Watch</option></select></label>
+          <label>App <select id="app-signin-app"><option value="photos">Photos</option><option value="papers">Papers</option><option value="watch">Watch</option><option value="music">Music</option></select></label>
           <label>Account name <input id="app-signin-user" autocomplete="username" required /></label>
           <label>Password <input id="app-signin-pass" type="password" autocomplete="new-password" required /></label>
           <button type="submit">Check and save</button>

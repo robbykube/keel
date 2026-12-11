@@ -162,6 +162,34 @@ async function loadUpdates() {
   }
 }
 
+async function loadAutomaticUpdates() {
+  const checkbox = $("automatic-updates");
+  if (!checkbox) return;
+  try {
+    const res = await fetch("/api/updates/automatic", { credentials: "same-origin" });
+    if (!res.ok) throw new Error("Could not read the automatic update setting.");
+    const preference = await res.json();
+    checkbox.checked = preference.enabled === true;
+  } catch (error) {
+    $("automatic-updates-message").textContent = String(error.message || error);
+  }
+}
+
+$("automatic-updates")?.addEventListener("change", async (event) => {
+  const checkbox = event.currentTarget;
+  checkbox.disabled = true;
+  try {
+    const { res, message } = await postJson("/api/updates/automatic", { enabled: checkbox.checked });
+    if (!res.ok) throw new Error(message || "Could not save this setting.");
+    $("automatic-updates-message").textContent = message;
+  } catch (error) {
+    checkbox.checked = !checkbox.checked;
+    $("automatic-updates-message").textContent = String(error.message || error);
+  } finally {
+    checkbox.disabled = false;
+  }
+});
+
 async function postJson(path, payload) {
   const res = await fetch(path, {
     method: "POST",
@@ -573,5 +601,6 @@ loadWake();
 loadPeople();
 loadAppSignins();
 loadUpdates();
+loadAutomaticUpdates();
 loadUpdateProgress();
 refreshConnect();

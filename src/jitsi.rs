@@ -16,7 +16,7 @@ use serde::Serialize;
 
 const PROGRESS_PATH: &str = "/run/keel/jitsi.json";
 const INSTALLED: &str = "/var/lib/jitsi/installed";
-const TAG: &str = "stable-11248-2";
+const TAG: &str = "stable";
 
 static OPENING: AtomicBool = AtomicBool::new(false);
 
@@ -330,10 +330,10 @@ mod tests {
     #[test]
     fn the_setup_uses_the_pinned_program_and_no_timer() {
         let script = setup_script("video.klaingar.com");
-        assert!(script.contains("ghcr.io/jitsi/web:stable-11248-2"));
-        assert!(script.contains("ghcr.io/jitsi/prosody:stable-11248-2"));
-        assert!(script.contains("ghcr.io/jitsi/jicofo:stable-11248-2"));
-        assert!(script.contains("ghcr.io/jitsi/jvb:stable-11248-2"));
+        assert!(script.contains("ghcr.io/jitsi/web:stable"));
+        assert!(script.contains("ghcr.io/jitsi/prosody:stable"));
+        assert!(script.contains("ghcr.io/jitsi/jicofo:stable"));
+        assert!(script.contains("ghcr.io/jitsi/jvb:stable"));
         assert!(script.contains("name='video.klaingar.com'"));
         assert!(script.contains("PUBLIC_URL=https://$name"));
         assert!(script.contains("DISABLE_HTTPS=1"));

@@ -347,7 +347,7 @@ mod tests {
     #[test]
     fn names_use_the_pinned_program_on_the_house_address() {
         let script = names_script();
-        assert!(script.contains("docker.io/technitium/dns-server:15.6.2"));
+        assert!(script.contains("docker.io/technitium/dns-server:latest"));
         assert!(script.contains("--network host"));
         assert!(script.contains("DNS_SERVER_WEB_SERVICE_LOCAL_ADDRESSES=0.0.0.0"));
         assert!(script.contains("webServiceLocalAddresses"));

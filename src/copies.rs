@@ -104,6 +104,7 @@ containers_of() {
     jitsi) echo keel-jitsi-prosody keel-jitsi-jicofo keel-jitsi-jvb keel-jitsi-web ;;
     immich) echo keel-photos-server keel-photos-ml keel-photos-db keel-photos-redis ;;
     jellyfin) echo keel-jellyfin ;;
+    navidrome) echo keel-music ;;
   esac
 }
 build() {
@@ -116,7 +117,7 @@ build() {
     tar -C /var/lib/keel --exclude=./files --exclude=./previews --exclude=./updates/staged \
       --exclude=./updates/previous --exclude='./*.tmp' -cf - . | tar -C "$work/people" -xf - || return 1
   fi
-  for app in vaultwarden papra thunderbird technitium jitsi immich jellyfin tailscale; do
+  for app in vaultwarden papra thunderbird technitium jitsi immich jellyfin navidrome tailscale; do
     [ -d "/var/lib/$app" ] || continue
     paused=""
     for name in $(containers_of "$app"); do
@@ -226,13 +227,14 @@ containers_of() {
     jitsi) echo keel-jitsi-prosody keel-jitsi-jicofo keel-jitsi-jvb keel-jitsi-web ;;
     immich) echo keel-photos-server keel-photos-ml keel-photos-db keel-photos-redis ;;
     jellyfin) echo keel-jellyfin ;;
+    navidrome) echo keel-music ;;
   esac
 }
 progress_of() {
   case "$1" in
     vaultwarden) echo passwords ;; papra) echo papers ;; thunderbird) echo mail ;;
     technitium) echo names ;; jitsi) echo jitsi ;; immich) echo photos ;;
-    jellyfin) echo jellyfin ;;
+    jellyfin) echo jellyfin ;; navidrome) echo music ;;
   esac
 }
 install -d -m 0755 /var/lib/keel
@@ -240,7 +242,7 @@ tar -C "$src/people" -cf - . | tar -C /var/lib/keel -xf - || fail "Keel could no
 for dir in "$src"/apps/*/; do
   [ -d "$dir" ] || continue
   app=$(basename "$dir")
-  case "$app" in vaultwarden|papra|thunderbird|technitium|jitsi|immich|jellyfin|tailscale) ;; *) continue ;; esac
+  case "$app" in vaultwarden|papra|thunderbird|technitium|jitsi|immich|jellyfin|navidrome|tailscale) ;; *) continue ;; esac
   for name in $(containers_of "$app"); do podman rm -f "$name" >/dev/null 2>&1 || true; done
   [ "$app" = tailscale ] && systemctl stop tailscaled >/dev/null 2>&1
   install -d -m 0755 "/var/lib/$app"
@@ -599,7 +601,7 @@ mod tests {
     fn the_copy_of_this_computer_keeps_the_apps_and_can_come_back() {
         let copy = super::COMPUTER_COPY_SCRIPT;
         assert!(!copy.contains("mktemp -d /tmp"), "the copy is built on the disk, not in memory");
-        for app in ["vaultwarden", "papra", "thunderbird", "technitium", "jitsi", "immich", "jellyfin", "tailscale"] {
+        for app in ["vaultwarden", "papra", "thunderbird", "technitium", "jitsi", "immich", "jellyfin", "navidrome", "tailscale"] {
             assert!(copy.contains(app), "{app} is copied");
         }
         assert!(copy.contains("podman pause"));

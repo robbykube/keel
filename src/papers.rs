@@ -173,7 +173,7 @@ mod tests {
     fn papers_use_the_pinned_program_and_keep_documents() {
         let script = setup_script("papers.klaingar.com");
         assert!(script.contains("host='papers.klaingar.com'"));
-        assert!(script.contains("ghcr.io/papra-hq/papra:26.7.1-root"));
+        assert!(script.contains("ghcr.io/papra-hq/papra:latest-root"));
         assert!(script.contains("-e APP_BASE_URL=\"$base\""));
         assert!(script.contains("base=\"http://${house:-127.0.0.1}:9483\""));
         assert!(script.contains("origins=\"http://127.0.0.1:9483,$base${away:+,http://$away:9483},https://$host\""));

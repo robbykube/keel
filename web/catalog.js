@@ -48,8 +48,9 @@ const programs = {
   mail: { id: "mail", title: "Mail", path: "/api/apps/thunderbird", host: "added" },
   photos: { id: "photos", title: "Photos", path: "/api/apps/immich", host: "added" },
   watch: { id: "watch", title: "Watch", path: "/api/apps/jellyfin", host: "added" },
+  music: { id: "music", title: "Music", path: "/api/apps/navidrome", host: "added" },
 };
-const chosenProgram = { jitsi: "video", vaultwarden: "passwords", immich: "photos", papra: "papers", thunderbird: "mail", jellyfin: "watch" };
+const chosenProgram = { jitsi: "video", vaultwarden: "passwords", immich: "photos", papra: "papers", thunderbird: "mail", jellyfin: "watch", navidrome: "music" };
 const programTimers = {};
 const latest = {};
 const barMotion = {};
@@ -58,6 +59,55 @@ let ownedName = "";
 // Apps the computer says are running, whatever the card's own note says.
 let runningNow = new Set();
 let sharedReady = false;
+// What the DJ last said; kept so a repaint of the card does not lose it.
+let djSaid = "A party warms up, peaks, and ends on slow songs. Saved in Music.";
+// Keel listening to the songs so the DJ can choose by how they sound.
+let listenSaid = "Keel measures each song's tempo, danceability, and key on this computer.";
+let listenBusy = false;
+let listenTimer = 0;
+// The music AI is here, so a list can be asked for in words.
+let listenWords = false;
+
+function paintListen(status) {
+  listenBusy = status.state === "running";
+  listenSaid = status.message || listenSaid;
+  if (typeof status.words === "boolean") listenWords = status.words;
+  const row = $("music-row");
+  if (!row) return;
+  const words = row.querySelector("input[name=words]");
+  if (words) {
+    words.disabled = !listenWords;
+    words.placeholder = listenWords ? "rainy Sunday cooking" : "after Listen";
+  }
+  const said = row.querySelector("[data-listen-status]");
+  const button = row.querySelector("button[data-listen]");
+  if (said) said.textContent = listenSaid;
+  if (button) button.disabled = listenBusy || status.state === "unavailable";
+}
+
+async function watchListen() {
+  window.clearTimeout(listenTimer);
+  try {
+    const res = await fetch("/api/music/listen", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const status = await res.json();
+    paintListen(status);
+    if (status.state === "running") listenTimer = window.setTimeout(watchListen, 3000);
+  } catch { /* the card keeps its last sentence */ }
+}
+
+async function startListen() {
+  listenBusy = true;
+  paintListen({ state: "running", message: "Starting to listen." });
+  try {
+    const res = await fetch("/api/music/listen", { method: "POST", credentials: "same-origin" });
+    const data = await readAnswer(res);
+    paintListen(data.state ? data : { state: "error", message: data.message || "Keel could not start listening." });
+    if (res.ok) listenTimer = window.setTimeout(watchListen, 2000);
+  } catch (err) {
+    paintListen({ state: "error", message: String(err) });
+  }
+}
 
 // The server reports the start of a step. The bar eases toward the end of
 // that step and stops just short of it, so a long download keeps moving
@@ -165,6 +215,21 @@ function programRow(spec, status) {
   const stop = spec.host === "added" && up && !opening
     ? `<button type="button" data-stop="${escapeHtml(spec.id)}">Close</button>`
     : "";
+  // The DJ: a list in Music that flows instead of shuffling.
+  const dj = spec.id === "music" && up && !opening
+    ? `<form class="dj-form" data-dj>
+        <label>List <select name="kind"><option value="party">Party</option><option value="dinner">Dinner</option><option value="focus">Focus</option><option value="romance">Romance</option><option value="sleep">Sleep</option></select></label>
+        <label>Or in your words <input name="words" placeholder="${listenWords ? "rainy Sunday cooking" : "after Listen"}" size="22" maxlength="200" autocomplete="off"${listenWords ? "" : " disabled"} /></label>
+        <label>Length <select name="minutes"><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="180">3 hours</option></select></label>
+        <label>Decade <input name="decade" placeholder="any" size="6" autocomplete="off" /></label>
+        <button type="submit">Make a list</button>
+        <p class="meta" data-dj-status aria-live="polite">${escapeHtml(djSaid)}</p>
+      </form>
+      <div class="dj-form">
+        <button type="button" data-listen${listenBusy ? " disabled" : ""}>Listen to songs</button>
+        <p class="meta" data-listen-status aria-live="polite">${escapeHtml(listenSaid)}</p>
+      </div>`
+    : "";
   const [state, tone] = up && !opening && !failed ? ["Running", "ok"] : stateOf(status, waiting);
   return `<article class="app-row" id="${escapeHtml(spec.id)}-row">
     <div>
@@ -173,6 +238,7 @@ function programRow(spec, status) {
       ${address}
       ${signIn}
       ${bar}
+      ${dj}
     </div>
     ${open || close || stop ? `<div class="app-actions">${open}${close}${stop}</div>` : ""}
   </article>`;
@@ -189,6 +255,7 @@ function paintProgram(spec, status) {
   else host.insertAdjacentHTML("beforeend", html);
   if (status.state === "running") keepBarsMoving();
   if (spec.id === "names" || spec.id === "door") updateGate();
+  if (spec.id === "music" && $("music-row") && $("music-row").querySelector("[data-listen]") && !listenTimer) watchListen();
 }
 
 function updateGate() {
@@ -375,6 +442,10 @@ function onProgramClick(event) {
     copyLink(copy);
     return;
   }
+  if (event.target.closest("button[data-listen]")) {
+    startListen();
+    return;
+  }
   const stop = event.target.closest("button[data-stop]");
   if (stop) {
     const spec = programs[stop.dataset.stop];
@@ -431,7 +502,7 @@ async function load() {
     ? more.map((app) => row(app, false)).join("")
     : `<p class="meta">Every app on the list is already added.</p>`;
   if (opened.some((app) => app.id === "immich")) paintPhotos();
-  for (const appId of ["thunderbird", "papra", "vaultwarden", "jitsi", "jellyfin"]) {
+  for (const appId of ["thunderbird", "papra", "vaultwarden", "jitsi", "jellyfin", "navidrome"]) {
     if (!opened.some((app) => app.id === appId)) continue;
     const spec = programs[chosenProgram[appId]];
     const status = await programStatus(spec);
@@ -453,6 +524,36 @@ async function loadOwned() {
 
 $("names").addEventListener("click", onProgramClick);
 $("added").addEventListener("click", onProgramClick);
+
+$("added").addEventListener("submit", async (event) => {
+  const form = event.target.closest("form[data-dj]");
+  if (!form) return;
+  event.preventDefault();
+  const button = form.querySelector("button[type=submit]");
+  const said = form.querySelector("[data-dj-status]");
+  const say = (text) => { djSaid = text; if (said.isConnected) said.textContent = text; };
+  button.disabled = true;
+  say("Choosing songs.");
+  try {
+    const res = await fetch("/api/music/dj", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({
+        kind: form.elements.kind.value,
+        words: form.elements.words.disabled ? "" : form.elements.words.value.trim(),
+        minutes: Number(form.elements.minutes.value) || 120,
+        decade: form.elements.decade.value.trim(),
+      }),
+    });
+    const data = await readAnswer(res);
+    say(data.message || (res.ok ? "The list is in Music." : "Keel could not make the list."));
+  } catch (err) {
+    say(String(err));
+  } finally {
+    button.disabled = false;
+  }
+});
 
 $("more").addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-app]");

@@ -2,10 +2,10 @@ set -uo pipefail
 cfg=/var/lib/jellyfin
 media=/srv/keel/files/Media
 log="$cfg/setup.log"
-image=docker.io/jellyfin/jellyfin:10.10.7
+image=docker.io/jellyfin/jellyfin:latest
 fail() { echo "$1" >&2; exit 1; }
 if [ ! -d "$media" ]; then
-  fail "Set up the Files disk first. Films, shows, and music live in Media."
+  fail "Set up the Files disk first. Films and shows live in Media."
 fi
 install -d -m 0755 "$cfg" /run/keel
 if ! command -v podman >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then

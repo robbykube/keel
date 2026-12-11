@@ -24,7 +24,7 @@ else
   chmod 0600 "$cfg/page.pass"
 fi
 [ -n "$pagepass" ] || fail "Keel could not make the Mail sign-in."
-image=lscr.io/linuxserver/thunderbird:1140.17.0
+image=lscr.io/linuxserver/thunderbird:latest
 if ! podman image exists "$image" >/dev/null 2>&1; then
   mark 50 "Downloading Mail. This can take a while."
   podman pull "$image" >"$log" 2>&1 || fail "Keel could not download Mail. Check the network and try again."

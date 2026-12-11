@@ -121,7 +121,20 @@ pub fn manifests(idle: bool) -> Vec<AppManifest> {
             &["/var/lib/jellyfin"],
             "http",
             "on_demand",
-            "Films, shows, and music already in Media, at watch and the name you own.",
+            "Films and shows already in Media, at watch and the name you own.",
+        ),
+        (
+            "navidrome",
+            "Music",
+            "container",
+            false,
+            true,
+            &[4533],
+            &[],
+            &["/var/lib/navidrome"],
+            "http",
+            "on_demand",
+            "Songs in Media/Music. Keeps playing on a phone with the screen off.",
         ),
         (
             "npm",
@@ -224,6 +237,7 @@ const CHOOSABLE: &[&str] = &[
     "jitsi",
     "immich",
     "jellyfin",
+    "navidrome",
     "papra",
     "thunderbird",
 ];
@@ -346,7 +360,7 @@ mod tests {
     #[test]
     fn every_manifest_has_a_runtime_and_policy() {
         let apps = manifests(true);
-        assert_eq!(apps.len(), 9);
+        assert_eq!(apps.len(), 10);
         assert!(apps.iter().all(|app| app.id != "open-archiver" && app.id != "mail-gateway"));
         assert!(apps
             .iter()

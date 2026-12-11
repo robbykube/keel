@@ -1,4 +1,4 @@
-//! Watch is films, shows, and music already in Media.
+//! Watch is films and shows already in Media. Songs are Music's (music.rs).
 //! A small computer is refused. The address is watch.<the name you own>.
 
 use std::fs;
@@ -93,7 +93,7 @@ pub fn start() -> Result<Status, String> {
         write_progress(
             "running",
             36,
-            "Downloading Watch. Films, shows, and music stay in Media.",
+            "Downloading Watch. Films and shows stay in Media.",
             "",
             false,
         );
@@ -138,7 +138,7 @@ fn idle() -> Status {
         message: if installed {
             "Watch is on this computer. Press Open to start it.".into()
         } else {
-            "Films, shows, and music already in Media. Press Open. The first time downloads the program.".into()
+            "Films and shows already in Media. Press Open. The first time downloads the program.".into()
         },
         state: "idle".into(),
         percent: 0,
@@ -149,7 +149,7 @@ fn idle() -> Status {
 /// Open shows Watch on Keel's own address and signs in, so the card needs no
 /// address or setup step.
 fn ready_message(_address: &str, _waiting: bool) -> String {
-    "Press Open. Films, shows, and music in Media show up there.".into()
+    "Press Open. Films and shows in Media show up there.".into()
 }
 
 fn read_progress() -> Option<Saved> {
@@ -183,7 +183,7 @@ mod tests {
         assert!(fits(8 * 1024 * 1024 * 1024));
         let script = include_str!("jellyfin-setup.sh");
         assert!(!script.contains('\r'));
-        assert!(script.contains("docker.io/jellyfin/jellyfin:10.10.7"));
+        assert!(script.contains("docker.io/jellyfin/jellyfin:latest"));
         assert!(script.contains("/srv/keel/files/Media"));
         assert!(script.contains("-p 127.0.0.1:8096:8096"));
         assert!(script.contains("--memory=2g"));
