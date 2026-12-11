@@ -16,7 +16,7 @@ KEEL_DJ_TODO_END
 if ! podman image exists "$image" >/dev/null 2>&1; then
   podman pull "$image" >"$out/pull.log" 2>&1 || { echo "Keel could not download the listening program. Check the network and try again." >&2; exit 1; }
 fi
-nice -n 15 podman run --rm --network none --memory=1g --cpus=1 \
+nice -n 15 podman run --rm --replace --name keel-music-listen --network none --memory=1g --cpus=1 \
   -v "$music:/music:ro" -v "$out:/out" "$image" \
   sh -c 'tab=$(printf "\t"); while IFS="$tab" read -r n f; do [ -n "$n" ] || continue; timeout 300 essentia_streaming_extractor_music "/music/$f" "/out/$n.json" >/dev/null 2>&1 || true; done < /out/todo.txt' \
   >"$out/run.log" 2>&1 || { echo "The listening program stopped. Check Logs." >&2; exit 1; }

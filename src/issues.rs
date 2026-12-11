@@ -209,6 +209,7 @@ fn stopped_issue(log: &str, now: i64) -> Option<Issue> {
         Some("Passwords") => "Memory was full for three minutes, so Keel stopped Passwords to keep the computer answering. Open it on Apps when you need it.",
         Some("Papers") => "Memory was full for three minutes, so Keel stopped Papers to keep the computer answering. Open it on Apps when you need it.",
         Some("Mail") => "Memory was full for three minutes, so Keel stopped Mail to keep the computer answering. Open it on Apps when you need it.",
+        Some("Music") => "Memory was full for three minutes, so Keel stopped Music and its listening to keep the computer answering. Open it on Apps when you need it; press Listen again to finish listening.",
         Some(_) => "Memory was full for three minutes, so Keel stopped an app to keep the computer answering. Open it on Apps when you need it.",
         None => "Memory stayed full even after Keel stopped an app, so Keel restarted the computer.",
     };

@@ -616,3 +616,27 @@ body.open-app iframe { display: block; }
 .dj-form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; margin-top: var(--space-2); }
 .dj-form .meta { flex-basis: 100%; margin: 0; }
 .open-wait { overflow-y: auto; min-height: 0; }
+
+/* Karaoke: the song list, greyed songs, and the full-window stage. */
+.k-search { display: grid; gap: var(--space-1); max-width: 28rem; margin: var(--space-3) 0; }
+.k-section { margin-top: var(--space-5); }
+.k-list { list-style: none; padding: 0; margin: var(--space-2) 0 0; display: grid; gap: var(--space-1); }
+.k-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--panel-2); border-radius: var(--radius-menu); }
+.k-acts { display: flex; gap: var(--space-2); align-items: center; }
+.k-tag { display: flex; gap: var(--space-2); align-items: center; cursor: pointer; }
+.k-greyed li { opacity: 0.55; }
+.k-why { flex-basis: 100%; }
+.k-stage { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: auto 1fr auto; background: var(--bg); padding: var(--space-3); }
+.k-stage[hidden] { display: none; }
+.k-stage-bar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.k-now { flex: 1; min-width: 10rem; }
+.k-lines { display: grid; align-content: center; justify-items: center; text-align: center; gap: var(--space-3); padding: var(--space-4); }
+.k-line { margin: 0; max-width: 60rem; line-height: 1.25; }
+.k-past { font-size: clamp(1rem, 2.5vw, 1.6rem); color: var(--muted); opacity: 0.6; }
+.k-current {
+  font-size: clamp(1.8rem, 6vw, 4rem); font-weight: 700;
+  background: linear-gradient(90deg, var(--accent) var(--fill, 0%), var(--text) var(--fill, 0%));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.k-next { font-size: clamp(1.1rem, 3vw, 2rem); color: var(--muted); }
+.k-up { text-align: center; }

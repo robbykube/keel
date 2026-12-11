@@ -68,9 +68,32 @@ let listenTimer = 0;
 // The music AI is here, so a list can be asked for in words.
 let listenWords = false;
 
+// "About 20 minutes left", from how fast the songs so far went.
+function listenLeft(status) {
+  const done = Number(status.done) || 0;
+  const total = Number(status.total) || 0;
+  const started = Number(status.started) || 0;
+  if (!done || !total || !started || done >= total) return "";
+  const minutes = Math.round(((Date.now() - started) / done) * (total - done) / 60000);
+  if (minutes < 1) return " Less than a minute left.";
+  if (minutes < 90) return ` About ${minutes} minute${minutes === 1 ? "" : "s"} left.`;
+  return ` About ${Math.round(minutes / 60)} hours left.`;
+}
+
 function paintListen(status) {
   listenBusy = status.state === "running";
-  listenSaid = status.message || listenSaid;
+  listenSaid = (status.message || listenSaid) + (listenBusy ? listenLeft(status) : "");
+  const row0 = $("music-row");
+  const bar = row0 && row0.querySelector("[data-listen-bar]");
+  if (bar) {
+    const total = Number(status.total) || 0;
+    const percent = total ? Math.max(2, Math.round(((Number(status.done) || 0) / total) * 100)) : 0;
+    bar.hidden = !listenBusy;
+    bar.classList.toggle("waiting", listenBusy && !total);
+    bar.firstElementChild.style.width = total ? `${percent}%` : "";
+    if (total) bar.setAttribute("aria-valuenow", String(percent));
+    else bar.removeAttribute("aria-valuenow");
+  }
   if (typeof status.words === "boolean") listenWords = status.words;
   const row = $("music-row");
   if (!row) return;
@@ -222,12 +245,16 @@ function programRow(spec, status) {
         <label>Or in your words <input name="words" placeholder="${listenWords ? "rainy Sunday cooking" : "after Listen"}" size="22" maxlength="200" autocomplete="off"${listenWords ? "" : " disabled"} /></label>
         <label>Length <select name="minutes"><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="180">3 hours</option></select></label>
         <label>Decade <input name="decade" placeholder="any" size="6" autocomplete="off" /></label>
+        <label class="check"><input type="checkbox" name="clean" /> No explicit lyrics</label>
         <button type="submit">Make a list</button>
         <p class="meta" data-dj-status aria-live="polite">${escapeHtml(djSaid)}</p>
       </form>
       <div class="dj-form">
         <button type="button" data-listen${listenBusy ? " disabled" : ""}>Listen to songs</button>
+        <a class="button" href="/karaoke.html">Karaoke</a>
+        <a class="button" href="/songs.html">Songs</a>
         <p class="meta" data-listen-status aria-live="polite">${escapeHtml(listenSaid)}</p>
+        <div class="install-bar" data-listen-bar role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Listening" hidden><span></span></div>
       </div>`
     : "";
   const [state, tone] = up && !opening && !failed ? ["Running", "ok"] : stateOf(status, waiting);
@@ -544,6 +571,7 @@ $("added").addEventListener("submit", async (event) => {
         words: form.elements.words.disabled ? "" : form.elements.words.value.trim(),
         minutes: Number(form.elements.minutes.value) || 120,
         decade: form.elements.decade.value.trim(),
+        clean: form.elements.clean.checked,
       }),
     });
     const data = await readAnswer(res);

@@ -133,13 +133,14 @@ app_of() {
     keel-passwords*) echo passwords ;;
     keel-papers*) echo papers ;;
     keel-mail*) echo mail ;;
+    keel-music*) echo music ;;   # Music and its AI helpers (listening, karaoke)
     *) echo "" ;;   # Names and the front door are never stopped.
   esac
 }
 title_of() {
   case "$1" in
     photos) echo Photos ;; jitsi) echo Video ;; jellyfin) echo Watch ;;
-    passwords) echo Passwords ;; papers) echo Papers ;; mail) echo Mail ;;
+    passwords) echo Passwords ;; papers) echo Papers ;; mail) echo Mail ;; music) echo Music ;;
   esac
 }
 largest_app() {

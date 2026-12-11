@@ -21,6 +21,9 @@ mod jellyfin;
 mod music;
 mod dj;
 mod dj_listen;
+mod karaoke;
+mod dj_lyrics;
+mod music_library;
 mod known;
 mod launch;
 mod locked;
@@ -416,6 +419,15 @@ async fn main() {
                 .post(music_listen)
                 .layer(axum::middleware::from_fn(auth::require_admin)),
         )
+        .route("/api/music/songs", get(music_songs).layer(axum::middleware::from_fn(auth::require_admin)))
+        .route("/api/music/remove", post(music_remove).layer(axum::middleware::from_fn(auth::require_admin)))
+        .route("/api/music/gather", post(music_gather).layer(axum::middleware::from_fn(auth::require_admin)))
+        .route("/api/karaoke/songs", get(karaoke_songs).layer(axum::middleware::from_fn(auth::require_admin)))
+        .route("/api/karaoke/status", get(karaoke_status).layer(axum::middleware::from_fn(auth::require_admin)))
+        .route("/api/karaoke/prepare", post(karaoke_prepare).layer(axum::middleware::from_fn(auth::require_admin)))
+        .route("/api/karaoke/unqueue", post(karaoke_unqueue).layer(axum::middleware::from_fn(auth::require_admin)))
+        .route("/api/karaoke/lyrics", get(karaoke_lyrics).layer(axum::middleware::from_fn(auth::require_admin)))
+        .route("/api/karaoke/track", get(karaoke_track).layer(axum::middleware::from_fn(auth::require_admin)))
         .route("/api/apps/papra", get(papers_status))
         .route(
             "/api/apps/papra/install",
@@ -956,6 +968,7 @@ async fn watch_disks(state: AppState) {
         let _ = tokio::task::spawn_blocking(crate::jitsi::close_if_quiet).await;
         let _ = tokio::task::spawn_blocking(crate::recordings::tidy).await;
         let _ = tokio::task::spawn_blocking(crate::devices::look_if_due).await;
+        let _ = tokio::task::spawn_blocking(crate::dj_listen::nightly).await;
         if crate::copies::computer_due() {
             let _ = tokio::task::spawn_blocking(crate::copies::copy_computer).await;
         }
@@ -1859,6 +1872,106 @@ async fn music_dj(Json(ask): Json<crate::dj::Ask>) -> (StatusCode, Json<serde_js
         Ok(made) => (StatusCode::OK, Json(serde_json::json!(made))),
         Err(message) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "ok": false, "message": message }))),
     }
+}
+
+#[derive(Deserialize)]
+struct SongQuery {
+    path: String,
+}
+
+#[derive(Deserialize)]
+struct SongsAsk {
+    #[serde(default)]
+    paths: Vec<String>,
+    #[serde(default)]
+    path: String,
+}
+
+/// The Songs page: every song in Music, and how many wait elsewhere in Media.
+async fn music_songs() -> (StatusCode, Json<serde_json::Value>) {
+    let strays = tokio::task::spawn_blocking(crate::music_library::strays).await.unwrap_or_default();
+    match crate::dj::library().await {
+        Ok(songs) => {
+            let mut list: Vec<serde_json::Value> = songs
+                .into_iter()
+                .filter(|s| !s.path.is_empty())
+                .map(|s| serde_json::json!({ "path": s.path, "title": s.title, "artist": s.artist, "seconds": s.seconds }))
+                .collect();
+            list.sort_by_key(|s| (s["artist"].as_str().unwrap_or("").to_lowercase(), s["title"].as_str().unwrap_or("").to_lowercase()));
+            (StatusCode::OK, Json(serde_json::json!({ "ok": true, "songs": list, "elsewhere": strays.len() })))
+        }
+        Err(message) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "ok": false, "message": message, "elsewhere": strays.len() }))),
+    }
+}
+
+/// Moves a song out of Music into Media/Music/.trash.
+async fn music_remove(Json(ask): Json<SongsAsk>) -> (StatusCode, Json<serde_json::Value>) {
+    match tokio::task::spawn_blocking(move || crate::music_library::remove(&ask.path)).await {
+        Ok(Ok(message)) => {
+            crate::dj::rescan().await;
+            (StatusCode::OK, Json(serde_json::json!({ "ok": true, "message": message })))
+        }
+        Ok(Err(message)) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "ok": false, "message": message }))),
+        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "ok": false, "message": "Keel could not remove that song." }))),
+    }
+}
+
+/// Brings songs kept elsewhere in Media into Media/Music.
+async fn music_gather() -> (StatusCode, Json<serde_json::Value>) {
+    match tokio::task::spawn_blocking(crate::music_library::gather).await {
+        Ok(Ok(message)) => {
+            crate::dj::rescan().await;
+            (StatusCode::OK, Json(serde_json::json!({ "ok": true, "message": message })))
+        }
+        Ok(Err(message)) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "ok": false, "message": message }))),
+        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "ok": false, "message": "Keel could not move the songs." }))),
+    }
+}
+
+/// Karaoke's list: every song, and whether it can be sung yet.
+async fn karaoke_songs() -> (StatusCode, Json<serde_json::Value>) {
+    match crate::karaoke::songs().await {
+        Ok(songs) => (StatusCode::OK, Json(serde_json::json!({ "ok": true, "songs": songs, "status": crate::karaoke::status() }))),
+        Err(message) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "ok": false, "message": message }))),
+    }
+}
+
+async fn karaoke_status() -> Json<crate::karaoke::Status> {
+    Json(tokio::task::spawn_blocking(crate::karaoke::status).await.unwrap_or_default())
+}
+
+/// Tag songs to prepare: Keel takes the singer out in the background.
+async fn karaoke_prepare(Json(ask): Json<SongsAsk>) -> (StatusCode, Json<serde_json::Value>) {
+    match tokio::task::spawn_blocking(move || crate::karaoke::prepare(&ask.paths)).await {
+        Ok(Ok(message)) => (StatusCode::ACCEPTED, Json(serde_json::json!({ "ok": true, "message": message }))),
+        Ok(Err(message)) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "ok": false, "message": message }))),
+        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "ok": false, "message": "Keel could not tag those songs." }))),
+    }
+}
+
+async fn karaoke_unqueue(Json(ask): Json<SongsAsk>) -> Json<serde_json::Value> {
+    let _ = tokio::task::spawn_blocking(move || crate::karaoke::unqueue(&ask.path)).await;
+    Json(serde_json::json!({ "ok": true }))
+}
+
+async fn karaoke_lyrics(Query(query): Query<SongQuery>) -> (StatusCode, Json<serde_json::Value>) {
+    match tokio::task::spawn_blocking(move || crate::karaoke::lyrics(&query.path)).await.ok().flatten() {
+        Some(lines) => (StatusCode::OK, Json(serde_json::json!({ "ok": true, "lines": lines }))),
+        None => (StatusCode::NOT_FOUND, Json(serde_json::json!({ "ok": false, "message": "This song has no timed lyrics." }))),
+    }
+}
+
+/// The song without its singer. Served in parts, so the player can skip.
+async fn karaoke_track(Query(query): Query<SongQuery>, request: axum::extract::Request) -> Result<Response, (StatusCode, String)> {
+    let file = tokio::task::spawn_blocking(move || crate::karaoke::track_file(&query.path))
+        .await
+        .ok()
+        .flatten()
+        .ok_or((StatusCode::NOT_FOUND, "This song is not prepared for Karaoke yet.".to_string()))?;
+    let response = tower::ServiceExt::oneshot(tower_http::services::ServeFile::new(file), request)
+        .await
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Keel could not open that song.".to_string()))?;
+    Ok(response.map(Body::new))
 }
 
 /// How far Keel has got listening to the songs in Media/Music.

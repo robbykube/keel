@@ -3,6 +3,8 @@
     python dj_ai.py fetch             download the models (needs the network once)
     python dj_ai.py listen            hear /out/todo.txt, write /out/<n>.json
     python dj_ai.py text              place /out/query.txt among the songs
+    python dj_ai.py karaoke-fetch     download the singer-removing model (once)
+    python dj_ai.py karaoke           /out/todo.txt without singers, as /out/<n>.mp3
 
 Moods, vocal or instrumental, danceability and style come from Essentia's
 Discogs-EffNet models. "Sounds like these words" comes from CLAP
@@ -169,5 +171,68 @@ def text():
     print("place " + json.dumps([round(float(v), 4) for v in place.tolist()]))
 
 
+def karaoke_fetch():
+    """Download the model that takes the singer out (Demucs htdemucs)."""
+    from demucs.pretrained import get_model
+
+    get_model("htdemucs")
+    print("ok")
+
+
+def without_singer(model, path):
+    """The song with its vocals taken out, as 16-bit stereo at the model's rate."""
+    import numpy as np
+    import torch
+    from demucs.apply import apply_model
+    from essentia.standard import AudioLoader, Resample
+
+    audio, rate = AudioLoader(filename=path)()[:2]
+    audio = np.asarray(audio, dtype=np.float32)
+    if audio.ndim == 1:
+        audio = np.stack([audio, audio], axis=1)
+    if int(rate) != model.samplerate:
+        audio = np.stack(
+            [Resample(inputSampleRate=float(rate), outputSampleRate=float(model.samplerate))(np.ascontiguousarray(audio[:, c])) for c in range(2)],
+            axis=1,
+        )
+    wav = torch.from_numpy(np.ascontiguousarray(audio[:, :2].T))
+    ref = wav.mean(0)
+    mean, std = ref.mean(), ref.std() + 1e-8
+    with torch.no_grad():
+        parts = apply_model(model, ((wav - mean) / std)[None], device="cpu", split=True, overlap=0.25, progress=False)[0]
+    parts = parts * std + mean
+    voice = model.sources.index("vocals")
+    rest = sum(parts[i] for i in range(len(model.sources)) if i != voice)
+    return (rest.clamp(-1, 1).T.numpy() * 32767).astype(np.int16)
+
+
+def karaoke():
+    """Each song in /out/todo.txt without its singer, as /out/<n>.mp3."""
+    import lameenc
+    import torch
+    from demucs.pretrained import get_model
+
+    torch.set_num_threads(2)
+    model = get_model("htdemucs")
+    model.eval()
+    with open("/out/todo.txt") as f:
+        lines = [line.rstrip("\n").split("\t", 1) for line in f if "\t" in line]
+    for n, rel in lines:
+        try:
+            pcm = without_singer(model, f"/music/{rel}")
+            encoder = lameenc.Encoder()
+            encoder.set_bit_rate(192)
+            encoder.set_in_sample_rate(model.samplerate)
+            encoder.set_channels(2)
+            encoder.set_quality(2)
+            data = encoder.encode(pcm.tobytes()) + encoder.flush()
+            with open(f"/out/{n}.mp3.part", "wb") as f:
+                f.write(data)
+            os.replace(f"/out/{n}.mp3.part", f"/out/{n}.mp3")
+        except Exception as error:  # one unreadable song does not stop the rest
+            say(f"{rel}: {error}")
+    print("ok")
+
+
 if __name__ == "__main__":
-    {"fetch": fetch, "listen": listen, "text": text}[sys.argv[1]]()
+    {"fetch": fetch, "listen": listen, "text": text, "karaoke-fetch": karaoke_fetch, "karaoke": karaoke}[sys.argv[1]]()

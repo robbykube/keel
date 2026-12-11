@@ -35,6 +35,33 @@ pub struct Ask {
     /// "1990s" and the like; empty for any year.
     #[serde(default)]
     pub decade: String,
+    /// Leave out songs whose lyrics swear.
+    #[serde(default)]
+    pub clean: bool,
+}
+
+/// The themes a kind of list leans to.
+fn kind_themes(kind: Kind) -> Vec<crate::dj_lyrics::Theme> {
+    use crate::dj_lyrics::Theme;
+    match kind {
+        Kind::Romance => vec![Theme::Love],
+        Kind::Party => vec![Theme::Party],
+        _ => Vec::new(),
+    }
+}
+
+/// Raises songs whose lyrics sing about what the list is for. Songs without
+/// lyrics keep their place: a theme only ever adds.
+pub fn lean(pool: Vec<(f32, Song)>, themes: &[crate::dj_lyrics::Theme]) -> Vec<(f32, Song)> {
+    if themes.is_empty() {
+        return pool;
+    }
+    pool.into_iter()
+        .map(|(score, s)| {
+            let extra = s.themes.map_or(0.0, |t| themes.iter().map(|&th| t.of(th)).fold(0.0, f32::max));
+            (score + 0.5 * extra, s)
+        })
+        .collect()
 }
 
 #[derive(Serialize)]
@@ -136,6 +163,7 @@ pub struct Sense {
 pub struct Song {
     pub id: String,
     pub path: String,
+    pub title: String,
     pub artist: String,
     pub genre: String,
     pub year: u32,
@@ -145,6 +173,8 @@ pub struct Song {
     pub loved: bool,
     pub heard: Option<Heard>,
     pub sense: Option<Sense>,
+    /// What the lyrics beside it sing about, when it has lyrics.
+    pub themes: Option<crate::dj_lyrics::Themes>,
 }
 
 impl Song {
@@ -472,7 +502,7 @@ fn playable(songs: &[Song]) -> Vec<Song> {
 
 /// A kind of list, picked and ordered.
 pub fn pick(kind: Kind, songs: &[Song], minutes: u32, decade: Option<(u32, u32)>, jitter: &dyn Fn(usize) -> f32) -> Vec<Song> {
-    fill(kind_pool(kind, &playable(songs), decade, jitter), minutes, &|t| curve(kind, t))
+    fill(lean(kind_pool(kind, &playable(songs), decade, jitter), &kind_themes(kind)), minutes, &|t| curve(kind, t))
 }
 
 /// A list asked for in words: the closest songs, along the curve the words
@@ -484,7 +514,7 @@ pub fn pick_words(words: &str, place: &[f32], songs: &[Song], minutes: u32, deca
         .collect();
     let average = (songs.iter().map(|s| s.seconds as u64).sum::<u64>() / songs.len().max(1) as u64).max(60) as u32;
     let slots = (minutes.max(10) * 60 / average) as usize + 1;
-    let pool = word_pool(&songs, place, (slots * 3).max(40));
+    let pool = lean(word_pool(&songs, place, (slots * 3).max(40)), &crate::dj_lyrics::asked(words));
     match Kind::from_words(words) {
         Some(kind) => fill(pool, minutes, &|t| curve(kind, t)),
         None => {
@@ -550,6 +580,7 @@ fn song_of(value: &serde_json::Value) -> Song {
     Song {
         id: text("id"),
         path: inside_music(&text("path")),
+        title: text("title"),
         artist: text("artist"),
         genre: text("genre"),
         year: number("year"),
@@ -559,6 +590,7 @@ fn song_of(value: &serde_json::Value) -> Song {
         loved: value.get("starred").is_some(),
         heard: None,
         sense: None,
+        themes: None,
     }
 }
 
@@ -585,6 +617,18 @@ async fn all_songs(http: &reqwest::Client) -> Result<Vec<Song>, String> {
         }
     }
     Ok(songs)
+}
+
+/// Asks Music to look at the folder again now, after songs moved.
+pub async fn rescan() {
+    if let Ok(http) = client() {
+        let _ = call(&http, "startScan", &[]).await;
+    }
+}
+
+/// Every song Music knows, with its tags (for Karaoke's list).
+pub async fn library() -> Result<Vec<Song>, String> {
+    all_songs(&client()?).await
 }
 
 /// Saves the list in Music, replacing the last one of the same name.
@@ -649,14 +693,25 @@ pub async fn make(ask: Ask) -> Result<Made, String> {
         return Err("Music has no songs yet. Put some in Media/Music; Music finds them within the hour.".into());
     }
     let known = tokio::task::spawn_blocking(crate::dj_listen::known).await.unwrap_or_default();
+    let paths: Vec<String> = songs.iter().map(|s| s.path.clone()).collect();
+    let themes = tokio::task::spawn_blocking(move || crate::dj_lyrics::all(&paths)).await.unwrap_or_default();
     let (mut measured, mut sensed) = (0, 0);
     for song in &mut songs {
         if let Some((heard, sense)) = known.get(&song.path) {
             song.heard = *heard;
             song.sense = sense.clone();
         }
+        song.themes = themes.get(&song.path).copied();
         measured += song.heard.is_some() as usize;
         sensed += song.sense.is_some() as usize;
+    }
+    if ask.clean {
+        // Only songs whose lyrics Keel read and found clean, or that the
+        // music AI hears as instrumental, can be sure to be clean.
+        songs.retain(|s| match s.themes {
+            Some(t) => !t.explicit,
+            None => s.sense.as_ref().is_some_and(|x| x.instrumental >= 0.7),
+        });
     }
     let (name, list, shape) = match kind {
         Some(kind) => {
@@ -677,9 +732,14 @@ pub async fn make(ask: Ask) -> Result<Made, String> {
     };
     if list.len() < 5 {
         return Err(format!(
-            "Only {} songs suit that list{}. Add more songs, or try another kind.",
+            "Only {} songs suit that list{}. {}",
             list.len(),
-            if decade.is_some() { " from that decade" } else { "" }
+            if decade.is_some() { " from that decade" } else { "" },
+            if ask.clean {
+                "No explicit lyrics keeps only songs whose lyrics Keel has read, so add lyrics with LRCGET, or untick it."
+            } else {
+                "Add more songs, or try another kind."
+            }
         ));
     }
     save(&http, &name, &list).await?;
@@ -702,6 +762,17 @@ pub async fn make(ask: Ask) -> Result<Made, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_romance_list_leans_to_love_songs() {
+        let mut love = Song { id: "a".into(), ..Default::default() };
+        love.themes = Some(crate::dj_lyrics::Themes { love: 1.0, ..Default::default() });
+        let plain = Song { id: "b".into(), ..Default::default() };
+        let leaned = lean(vec![(0.5, love), (0.5, plain)], &kind_themes(Kind::Romance));
+        assert!(leaned[0].0 > leaned[1].0);
+        assert_eq!(leaned[1].0, 0.5, "no lyrics keeps its place");
+        assert!(kind_themes(Kind::Focus).is_empty());
+    }
 
     fn song(id: &str, artist: &str, genre: &str, bpm: u32) -> Song {
         Song { id: id.into(), artist: artist.into(), genre: genre.into(), year: 1995, seconds: 200, bpm, ..Default::default() }

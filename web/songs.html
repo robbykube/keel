@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>keel · Songs</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/components.css" />
+  <link rel="stylesheet" href="/surfaces.css" />
+  <script src="/approve.js"></script>
+  <script src="/chrome.js"></script>
+</head>
+<body>
+  <aside>
+    <div class="brand"><span>keel</span></div>
+    <nav aria-label="Navigation"></nav>
+    <div class="aside-foot" id="health"></div>
+  </aside>
+  <main>
+    <div class="scroll">
+      <header><h1>Songs</h1></header>
+      <p class="lede">The songs in Media/Music. A removed song goes to the Media/Music/.trash folder, so it can be put back in Files.</p>
+      <p class="meta" id="s-status" aria-live="polite">Checking the songs.</p>
+      <div class="actions" id="s-gather-row" hidden>
+        <button type="button" id="s-gather">Move them into Music</button>
+      </div>
+      <label class="k-search">Find a song <input id="s-find" type="search" autocomplete="off" placeholder="Artist or title" /></label>
+      <ul class="k-list" id="s-list"></ul>
+    </div>
+  </main>
+  <script src="/platform.js"></script>
+  <script src="/songs.js"></script>
+</body>
+</html>
