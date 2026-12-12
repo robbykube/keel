@@ -362,8 +362,8 @@ fn delete_root(root: &Root, path: &str) -> Result<String, String> {
     if rel.is_empty() {
         return Err("Choose a file or folder inside, not the whole share.".into());
     }
-    if is_music_library(root, &rel) {
-        return Err("Music stays. Open it and delete the folders and files inside.".into());
+    if let Some(name) = kept_folder(root, &rel) {
+        return Err(format!("{name} stays. This disk needs that folder. Open it to change what is inside."));
     }
     let target = resolve_existing(&root.path, &rel)?;
     let meta = fs::symlink_metadata(&target).map_err(|_| "That file is not there. Reload the page.".to_string())?;
@@ -418,8 +418,8 @@ fn transfer_roots(
     if from_rel.is_empty() {
         return Err("Choose a file or folder inside, not the whole share.".into());
     }
-    if remove_source && is_music_library(from_root, &from_rel) {
-        return Err("Music stays. Open it and delete the folders and files inside.".into());
+    if let Some(name) = kept_folder(from_root, &from_rel).filter(|_| remove_source) {
+        return Err(format!("{name} stays. This disk needs that folder. Open it to change what is inside."));
     }
     let to_rel = normalize(to_path)?;
     refuse_computer(to_root, &to_rel)?;
@@ -671,16 +671,21 @@ fn crosses_devices(err: &std::io::Error) -> bool {
     err.kind() == ErrorKind::CrossesDevices || err.raw_os_error() == Some(18)
 }
 
-/// The Music folder itself stays. What is inside it can be deleted.
-fn is_music_library(root: &Root, rel: &str) -> bool {
+/// Documents, Work, Media, Software and Inbox are made for a disk job.
+/// They stay. Folders and files inside them, including Music, can change.
+fn kept_folder(root: &Root, rel: &str) -> Option<&'static str> {
     let rel = rel.trim_matches('/');
-    let base = root.path.to_string_lossy().replace('\\', "/");
-    let base = base.trim_end_matches('/');
-    if base.ends_with("/Media") {
-        rel == "Music"
-    } else {
-        rel == "Media/Music"
+    if rel.is_empty() || rel.contains('/') {
+        return None;
     }
+    let base = root.path.to_string_lossy().replace('\\', "/");
+    let disk = base.trim_end_matches('/').rsplit('/').next().unwrap_or("");
+    let names: &[&str] = match disk {
+        "files" => &["Documents", "Work", "Media"],
+        "software" => &["Software", "Inbox"],
+        _ => return None,
+    };
+    names.iter().copied().find(|name| *name == rel)
 }
 
 fn read_only_sentence() -> String {
@@ -820,25 +825,37 @@ mod tests {
     }
 
     #[test]
-    fn music_stays_and_what_is_inside_can_be_deleted() {
+    fn disk_folders_stay_and_music_can_be_deleted() {
         let dir = scratch();
-        let media = Root {
-            name: "Media".into(),
-            path: dir.join("Media"),
+        let files = Root {
+            name: "files".into(),
+            path: dir.join("files"),
             read_only: false,
         };
-        fs::create_dir_all(media.path.join("Music").join("Album")).unwrap();
-        fs::write(media.path.join("Music").join("Album").join("song.mp3"), b"song").unwrap();
-        fs::write(media.path.join("Music").join("loose.mp3"), b"loose").unwrap();
+        fs::create_dir_all(files.path.join("Media").join("Music").join("Album")).unwrap();
+        fs::create_dir_all(files.path.join("Documents")).unwrap();
+        fs::create_dir_all(files.path.join("Work")).unwrap();
+        fs::write(files.path.join("Media").join("Music").join("Album").join("song.mp3"), b"song").unwrap();
+        make_in(&files, "Media", "Concerts").unwrap();
 
-        assert!(delete_root(&media, "Music").unwrap_err().contains("Music stays"));
-        assert!(media.path.join("Music").join("Album").is_dir());
-        assert!(delete_root(&media, "Music/Album").unwrap().contains("everything"));
-        assert!(!media.path.join("Music").join("Album").exists());
-        assert!(delete_root(&media, "Music/loose.mp3").unwrap().contains("deleted"));
-        assert!(!media.path.join("Music").join("loose.mp3").exists());
-        assert!(media.path.join("Music").is_dir());
-        assert!(transfer_roots(&media, "Music", &media, "", true).is_err());
+        assert!(delete_root(&files, "Media").unwrap_err().contains("Media stays"));
+        assert!(delete_root(&files, "Documents").unwrap_err().contains("Documents stays"));
+        assert!(delete_root(&files, "Work").unwrap_err().contains("Work stays"));
+        assert!(files.path.join("Media").is_dir());
+        assert!(delete_root(&files, "Media/Music").unwrap().contains("everything"));
+        assert!(!files.path.join("Media").join("Music").exists());
+        assert!(delete_root(&files, "Media/Concerts").unwrap().contains("deleted"));
+        assert!(transfer_roots(&files, "Media", &files, "Documents", true).is_err());
+
+        let software = Root {
+            name: "software".into(),
+            path: dir.join("software"),
+            read_only: false,
+        };
+        fs::create_dir_all(software.path.join("Software")).unwrap();
+        fs::create_dir_all(software.path.join("Inbox")).unwrap();
+        assert!(delete_root(&software, "Software").unwrap_err().contains("Software stays"));
+        assert!(delete_root(&software, "Inbox").unwrap_err().contains("Inbox stays"));
 
         let _ = fs::remove_dir_all(&dir);
     }

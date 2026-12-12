@@ -7,8 +7,6 @@ fail() { echo "$1" >&2; exit 1; }
 if [ ! -d /srv/keel/files/Media ]; then
   fail "Set up the Files disk first. Music lives in Media/Music."
 fi
-# Music stays locked. Another computer can look inside and cannot add or
-# remove anything. The Files page deletes what is inside.
 install -d -m 0755 "$cfg" "$music" /run/keel
 # Songs belong to Music, not Watch: Watch (Jellyfin) skips a folder that holds
 # a file named .ignore.

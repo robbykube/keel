@@ -3,6 +3,8 @@
 What each release changed, newest first. The current state of the app is in
 [activeContext.md](activeContext.md); this file is the history.
 
+- **v0.1.107 (2026-12-12):** Documents, Work, Media, Software and Inbox stay, because the disk needs them. Music and any new folder inside Media can be added or removed. v0.1.106 had locked Music instead. Not yet installed.
+
 - **v0.1.106 (2026-12-12):** Files can delete a folder or a file. Delete sits with Move and Copy; the bar asks once, then Delete it. Music stays locked, so another computer cannot add or remove songs there. Open Music on Files and Delete removes what is inside; the Music folder itself stays. Other folders on the disk can still be filled from File Explorer. Not yet installed.
 
 - **v0.1.105 (2026-12-11):** Karaoke on the Music card: prepared songs play full screen with the words lighting up; songs with timed lyrics can be tagged to prepare (the singer is taken out on this computer); songs without timed lyrics are greyed out. Songs page: Remove moves a song to Media/Music/.trash, and songs elsewhere in Media can be moved into Music. Listen shows a progress bar and runs each night for new songs. The DJ leans on lyrics themes and can leave out explicit lyrics. The memory guard can stop Music. Not yet installed; Karaoke's vocal remover is untested on the device.

@@ -118,7 +118,9 @@ invent its own font size, gap, radius, or color.
   action is never the only or the first button on a row; the erase is inside
   the form that asks for the disk name. On Files, Delete is the last button
   beside Move and Copy. The first press only asks, in the same bar as a move,
-  and **Delete it** is what removes it.
+  and **Delete it** is what removes it. Documents, Work, Media, Software and
+  Inbox stay, because the disk needs them. Music and new folders inside
+  Media can be deleted.
 - A disk is named by its model, with the device name (`sda`) small under it.
 - Sizes use one format everywhere: `keelSize` (1000-based, like the label on
   a disk).

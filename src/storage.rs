@@ -1337,8 +1337,9 @@ for d in "$@"; do [ -d "$d" ] && chown "$name:$name" "$d"; done
 exit 0
 "#;
 
-/// Folders another computer adds files to. Music stays locked: another
-/// computer can look, and the Files page is what deletes inside it.
+/// Folders another computer adds files to. Documents, Work, Media, Software
+/// and Inbox stay, because the disk needs them. Music and any new folder
+/// inside those can change.
 pub fn open_for_writing(path: &Path) {
     if !cfg!(target_os = "linux") {
         return;
@@ -1356,31 +1357,51 @@ name="$1"
 path="$2"
 [ -d "$path" ] || exit 0
 case "$path" in
-  /srv/keel/files/Media/Music|/srv/keel/files/Media/Music/*) exit 0 ;;
   /srv/keel/*) ;;
   *) exit 0 ;;
 esac
-# lost+found stays as the disk made it. Music stays locked, so skip that
-# whole folder here and close it again below.
-case "$path" in
-  */Media) music="$path/Music" ;;
-  *) music="$path/Media/Music" ;;
-esac
+# lost+found stays as the disk made it. Everything else, including Music,
+# can be changed from another computer.
 if [ -n "$name" ]; then
-  find "$path" -path "$music" -prune -o -type d ! -name lost+found ! -user "$name" -exec chown "$name:$name" {} +
-  find "$path" -path "$music" -prune -o -type d ! -name lost+found ! -perm -u+w -exec chmod u+rwx {} +
+  find "$path" -type d ! -name lost+found ! -user "$name" -exec chown "$name:$name" {} +
+  find "$path" -type d ! -name lost+found ! -perm -u+w -exec chmod u+rwx {} +
 else
-  find "$path" -path "$music" -prune -o -type d ! -name lost+found ! -perm -o+w -exec chmod a+rwx {} +
+  find "$path" -type d ! -name lost+found ! -perm -o+w -exec chmod a+rwx {} +
 fi
-if [ -d "$music" ]; then
-  chown -R root:root "$music"
-  chmod -R u+rwX,go-w "$music"
-  parent=$(dirname "$music")
-  if [ -d "$parent" ]; then
-    chown root:root "$parent"
-    chmod 1777 "$parent"
-  fi
-fi
+# The disk needs these folders. What is inside them can still change.
+base=$(basename "$path")
+parent=$(dirname "$path")
+hold() {
+  [ -d "$1" ] || return 0
+  chown root:root "$1"
+  chmod 0777 "$1"
+}
+stick() {
+  [ -d "$1" ] || return 0
+  chown root:root "$1"
+  chmod 1777 "$1"
+}
+case "$base" in
+  files)
+    stick "$path"
+    hold "$path/Documents"
+    hold "$path/Work"
+    hold "$path/Media"
+    ;;
+  software)
+    stick "$path"
+    hold "$path/Software"
+    hold "$path/Inbox"
+    ;;
+  Documents|Work|Media)
+    hold "$path"
+    if [ "$(basename "$parent")" = "files" ]; then stick "$parent"; fi
+    ;;
+  Software|Inbox)
+    hold "$path"
+    if [ "$(basename "$parent")" = "software" ]; then stick "$parent"; fi
+    ;;
+esac
 exit 0
 "#;
 
@@ -1518,10 +1539,10 @@ mod tests {
         assert_eq!(share_role("/srv/keel/files/Documents").as_deref(), Some("files"));
         assert_eq!(share_role("/srv/keel/copy").as_deref(), Some("copy"));
         assert_eq!(share_role("/var/lib/keel/files"), None);
-        assert!(WRITABLE_SCRIPT.contains("find \"$path\" -path \"$music\" -prune"));
-        assert!(WRITABLE_SCRIPT.contains("chown -R root:root \"$music\""));
+        assert!(WRITABLE_SCRIPT.contains("find \"$path\" -type d"));
+        assert!(WRITABLE_SCRIPT.contains("hold \"$path/Media\""));
         assert!(WRITABLE_SCRIPT.contains("lost+found"));
-        assert!(!WRITABLE_SCRIPT.contains("-type f"));
+        assert!(!WRITABLE_SCRIPT.contains("chown -R root:root \"$music\""));
     }
 
     #[test]

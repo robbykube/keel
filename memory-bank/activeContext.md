@@ -1,19 +1,13 @@
 # Active context
 
-What Keel is today, as of v0.1.106 (2026-12-12). History is in
+What Keel is today, as of v0.1.107 (2026-12-12). History is in
 [releases.md](releases.md).
 
-v0.1.106 is the release to install from Settings. Files can delete a file or a folder. Delete is
-the last action on the row, with Move and Copy. The bar asks once, then
-**Delete it**. A folder goes with everything in it. Copies cannot be changed.
-Deleting something in Music asks Music to look again.
-
-There is no upload. Another computer adds files in File Explorer. Keel opens
-the folders on a Files disk so that computer can paste. Music stays locked:
-another computer can look, and cannot add or remove anything. On Files, open
-Music and Delete removes a folder or a file inside it. The Music folder itself
-stays. Copies stays closed. Windows is not asked to write an access list onto
-a file.
+v0.1.107 is the release to install from Settings. v0.1.106 locked Music. That was the wrong folder. Documents, Work, Media,
+Software and Inbox stay, because the disk needs them. Music and any new
+folder inside Media can be added or removed, from Files or from another
+computer. Delete sits with Move and Copy. The bar asks once, then **Delete
+it**. Copies stays closed.
 
 ## The app today
 

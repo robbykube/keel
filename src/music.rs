@@ -137,8 +137,6 @@ mod tests {
         assert!(script.contains("docker.io/deluan/navidrome:latest"));
         assert!(script.contains("music=/srv/keel/files/Media/Music"));
         assert!(script.contains("install -d -m 0755 \"$cfg\" \"$music\" /run/keel"));
-        assert!(script.contains("Music stays locked"));
-        assert!(!script.contains("0777"));
         assert!(script.contains("-v \"$music:/music:ro\""));
         assert!(script.contains("-p 127.0.0.1:4533:4533"));
         // Watch skips the songs, so they show up in one place only.
