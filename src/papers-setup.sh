@@ -13,7 +13,10 @@ mark 8 "Opening Papers."
 if [ ! -d /srv/keel/files ]; then
   fail "Set up the Files disk first. Papers live in Documents."
 fi
-install -d -m 0755 "$docs" "$cfg/app-data" /run/keel
+install -d -m 0755 "$cfg/app-data" /run/keel
+if [ ! -d "$docs" ]; then
+  install -d -m 0777 "$docs"
+fi
 if ! command -v podman >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v openssl >/dev/null 2>&1; then
   mark 16 "Installing the program that files papers."
   apt-get update -o Acquire::ForceIPv4=true >"$log" 2>&1 || fail "Keel could not download Papers. Check the network and try again."

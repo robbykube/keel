@@ -44,7 +44,7 @@ mark 8 "Opening Photos."
 if [ ! -d "$media" ]; then
   fail "Set up the Files disk first. Pictures live in Media."
 fi
-install -d -m 0755 "$media" "$cfg/library" "$cfg/cache" "$cfg/postgres" /run/keel
+install -d -m 0755 "$cfg/library" "$cfg/cache" "$cfg/postgres" /run/keel
 if ! command -v podman >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v openssl >/dev/null 2>&1; then
   mark 16 "Installing the program that shows pictures."
   apt-get update -o Acquire::ForceIPv4=true >"$log" 2>&1 || fail "Keel could not download Photos. Check the network and try again."

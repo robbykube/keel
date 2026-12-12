@@ -65,6 +65,11 @@ pub fn apply(shares: &[Share]) {
         if !dir.exists() && fs::create_dir_all(&dir).is_ok() && !share.read_only {
             give_to(&dir, ids);
         }
+        // An app can leave a folder owned by the computer. Opening it here
+        // lets another computer on the house network paste files in.
+        if !share.read_only {
+            crate::storage::open_for_writing(&dir);
+        }
     }
     let conf_path = shares_conf_path();
     if let Some(parent) = conf_path.parent() {
@@ -171,6 +176,8 @@ fn render_shares_conf(shares: &[Share], root: &Path, owner: Option<&str>) -> Str
              \tpath = \"{shown}\"\n\
              \tbrowseable = yes\n\
              \tread only = {read_only}\n\
+             \tnt acl support = no\n\
+             \tmap archive = no\n\
              \tveto files = {veto}\n\
              {access}",
             share.name,
@@ -347,6 +354,8 @@ mod tests {
         assert!(conf.contains("[files]"));
         assert!(conf.contains("guest ok = yes"));
         assert!(conf.contains("read only = no"));
+        assert!(conf.contains("nt acl support = no"));
+        assert!(conf.contains("map archive = no"));
         assert!(conf.contains("path = \"/var/lib/keel/files\""));
     }
 

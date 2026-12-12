@@ -293,6 +293,10 @@ async fn main() {
             "/api/folders/move",
             post(folders_move).layer(axum::middleware::from_fn(auth::require_admin)),
         )
+        .route(
+            "/api/folders/delete",
+            post(folders_delete).layer(axum::middleware::from_fn(auth::require_admin)),
+        )
         .route("/api/power", get(power).layer(axum::middleware::from_fn(auth::require_admin)))
         .route(
             "/api/power/wake",
@@ -845,6 +849,31 @@ async fn folders_move(
     Json(req): Json<crate::folders::TransferRequest>,
 ) -> (StatusCode, Json<serde_json::Value>) {
     folder_transfer(state, req, true).await
+}
+
+async fn folders_delete(
+    State(state): State<AppState>,
+    Json(req): Json<crate::folders::DeleteRequest>,
+) -> (StatusCode, Json<serde_json::Value>) {
+    let shares = state.store.lock().await.shares.clone();
+    let music = in_music_library(&req.share, &req.path);
+    let result = tokio::task::spawn_blocking(move || crate::folders::delete_item(&shares, &req.share, &req.path))
+        .await
+        .unwrap_or_else(|_| Err("Keel could not delete that. Try again.".into()));
+    if result.is_ok() && music {
+        tokio::spawn(crate::dj::rescan());
+    }
+    storage_reply(result)
+}
+
+/// Songs live in a folder named Music, on its own or inside Media.
+fn in_music_library(share: &str, path: &str) -> bool {
+    let path = path.trim().trim_matches('/');
+    share == "Music"
+        || path == "Music"
+        || path.starts_with("Music/")
+        || path == "Media/Music"
+        || path.starts_with("Media/Music/")
 }
 
 async fn folder_transfer(

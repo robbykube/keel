@@ -1,7 +1,19 @@
 # Active context
 
-What Keel is today, as of v0.1.103 (2026-12-07). History is in
+What Keel is today, as of v0.1.106 (2026-12-12). History is in
 [releases.md](releases.md).
+
+v0.1.106 is the release to install from Settings. Files can delete a file or a folder. Delete is
+the last action on the row, with Move and Copy. The bar asks once, then
+**Delete it**. A folder goes with everything in it. Copies cannot be changed.
+Deleting something in Music asks Music to look again.
+
+There is no upload. Another computer adds files in File Explorer. Keel opens
+the folders on a Files disk so that computer can paste. Music stays locked:
+another computer can look, and cannot add or remove anything. On Files, open
+Music and Delete removes a folder or a file inside it. The Music folder itself
+stays. Copies stays closed. Windows is not asked to write an access list onto
+a file.
 
 ## The app today
 
@@ -18,7 +30,7 @@ Sidebar on a computer screen; a top bar with Home, Files, Apps, Away and
 | Group | Page | What it does |
 | --- | --- | --- |
 | Everyday | **Home** | Greeting, one notice (same count as Repair), then three cards: Files, Away, Disks. Under them: the address other computers use (one line, Copy) and, until apps are chosen, “What will you use Keel for?” as chips. Rest link and Details at the bottom. |
-| | **Files** | The shared folders (`\\ip\files`). Browse, make folders, move, copy, download, view pictures. Sections group folders. Who opens the folders (SMB name/password) and extra share names are in closed boxes. Empty until a disk has the Files job. |
+| | **Files** | The shared folders (`\\ip\files`). Browse, make folders, move, copy, delete, download, view pictures. Delete sits with Move and Copy; the bar asks once, then **Delete it**. A folder takes everything in it. Copies stays read-only. Sections group folders. Who opens the folders (SMB name/password) and extra share names are in closed boxes. Empty until a disk has the Files job. |
 | | **Apps** | Chosen apps first, each with Open. Open shows the app in the Keel window (below). Then Add another, then Names and the front door. The name you own is in Settings. |
 | | **Away** | Install and connect the overlay (Tailscale or a server you run); Lock the page. Below that, “From outside the house”: whether people outside can reach the apps, and Ask the router. |
 | This computer | **Disks** | Each disk with model, size, fill bar and what it holds; per-row “Give it a job…” (erases after typing the disk name). Idle sleep, nightly Copies, Copy this computer / bring it back. Another computer (Proxmox/TrueNAS/WebDAV) read-only. |

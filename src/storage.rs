@@ -1337,6 +1337,53 @@ for d in "$@"; do [ -d "$d" ] && chown "$name:$name" "$d"; done
 exit 0
 "#;
 
+/// Folders another computer adds files to. Music stays locked: another
+/// computer can look, and the Files page is what deletes inside it.
+pub fn open_for_writing(path: &Path) {
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let text = path.to_string_lossy();
+    if share_role(&text).is_none() {
+        return;
+    }
+    let name = owner().unwrap_or_default();
+    let _ = host(WRITABLE_SCRIPT, &[&name, text.as_ref()], None);
+}
+
+const WRITABLE_SCRIPT: &str = r#"set -uo pipefail
+name="$1"
+path="$2"
+[ -d "$path" ] || exit 0
+case "$path" in
+  /srv/keel/files/Media/Music|/srv/keel/files/Media/Music/*) exit 0 ;;
+  /srv/keel/*) ;;
+  *) exit 0 ;;
+esac
+# lost+found stays as the disk made it. Music stays locked, so skip that
+# whole folder here and close it again below.
+case "$path" in
+  */Media) music="$path/Music" ;;
+  *) music="$path/Media/Music" ;;
+esac
+if [ -n "$name" ]; then
+  find "$path" -path "$music" -prune -o -type d ! -name lost+found ! -user "$name" -exec chown "$name:$name" {} +
+  find "$path" -path "$music" -prune -o -type d ! -name lost+found ! -perm -u+w -exec chmod u+rwx {} +
+else
+  find "$path" -path "$music" -prune -o -type d ! -name lost+found ! -perm -o+w -exec chmod a+rwx {} +
+fi
+if [ -d "$music" ]; then
+  chown -R root:root "$music"
+  chmod -R u+rwX,go-w "$music"
+  parent=$(dirname "$music")
+  if [ -d "$parent" ]; then
+    chown root:root "$parent"
+    chmod 1777 "$parent"
+  fi
+fi
+exit 0
+"#;
+
 /// A new file or folder should belong to the person who opens the shares.
 /// With no name chosen yet, it stays writable the same way the open share is.
 pub fn give_to_owner(path: &Path) {
@@ -1471,6 +1518,10 @@ mod tests {
         assert_eq!(share_role("/srv/keel/files/Documents").as_deref(), Some("files"));
         assert_eq!(share_role("/srv/keel/copy").as_deref(), Some("copy"));
         assert_eq!(share_role("/var/lib/keel/files"), None);
+        assert!(WRITABLE_SCRIPT.contains("find \"$path\" -path \"$music\" -prune"));
+        assert!(WRITABLE_SCRIPT.contains("chown -R root:root \"$music\""));
+        assert!(WRITABLE_SCRIPT.contains("lost+found"));
+        assert!(!WRITABLE_SCRIPT.contains("-type f"));
     }
 
     #[test]

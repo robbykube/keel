@@ -68,6 +68,13 @@ pub struct TransferRequest {
     pub to_path: String,
 }
 
+#[derive(Deserialize)]
+pub struct DeleteRequest {
+    pub share: String,
+    #[serde(default)]
+    pub path: String,
+}
+
 struct Root {
     name: String,
     path: PathBuf,
@@ -342,6 +349,40 @@ pub fn move_item(
     transfer(shares, from_share, from_path, to_share, to_path, true)
 }
 
+pub fn delete_item(shares: &[Share], share: &str, path: &str) -> Result<String, String> {
+    delete_root(&find_root(shares, share)?, path)
+}
+
+fn delete_root(root: &Root, path: &str) -> Result<String, String> {
+    if root.read_only {
+        return Err(read_only_sentence());
+    }
+    let rel = normalize(path)?;
+    refuse_computer(root, &rel)?;
+    if rel.is_empty() {
+        return Err("Choose a file or folder inside, not the whole share.".into());
+    }
+    if is_music_library(root, &rel) {
+        return Err("Music stays. Open it and delete the folders and files inside.".into());
+    }
+    let target = resolve_existing(&root.path, &rel)?;
+    let meta = fs::symlink_metadata(&target).map_err(|_| "That file is not there. Reload the page.".to_string())?;
+    if meta.file_type().is_symlink() {
+        return Err("Keel does not delete links. Use the real file.".into());
+    }
+    let name = target
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "That".into());
+    let folder = meta.is_dir();
+    remove_tree(&target, "delete that")?;
+    if folder {
+        Ok(format!("{name} is deleted, with everything in it."))
+    } else {
+        Ok(format!("{name} is deleted."))
+    }
+}
+
 fn transfer(
     shares: &[Share],
     from_share: &str,
@@ -376,6 +417,9 @@ fn transfer_roots(
     refuse_computer(from_root, &from_rel)?;
     if from_rel.is_empty() {
         return Err("Choose a file or folder inside, not the whole share.".into());
+    }
+    if remove_source && is_music_library(from_root, &from_rel) {
+        return Err("Music stays. Open it and delete the folders and files inside.".into());
     }
     let to_rel = normalize(to_path)?;
     refuse_computer(to_root, &to_rel)?;
@@ -414,10 +458,10 @@ fn transfer_roots(
         }
     }
     if let Err(err) = copy_tree(&source, &dest, 0) {
-        let _ = remove_tree(&dest);
+        let _ = remove_tree(&dest, "remove the original");
         return Err(err);
     }
-    if remove_source && remove_tree(&source).is_err() {
+    if remove_source && remove_tree(&source, "remove the original").is_err() {
         return Err(
             "The copy is in the new folder, but the original is still there. Delete the original if you meant to move it."
                 .into(),
@@ -609,22 +653,34 @@ fn copy_tree(from: &Path, to: &Path, depth: u32) -> Result<(), String> {
     Err("Keel can only copy files and folders.".into())
 }
 
-fn remove_tree(path: &Path) -> Result<(), String> {
+fn remove_tree(path: &Path, action: &str) -> Result<(), String> {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
         Err(err) if err.kind() == ErrorKind::NotFound => return Ok(()),
-        Err(err) => return Err(io_sentence(&err, "remove the original")),
+        Err(err) => return Err(io_sentence(&err, action)),
     };
     if meta.file_type().is_symlink() || meta.is_file() {
-        fs::remove_file(path).map_err(|err| io_sentence(&err, "remove the original"))?;
+        fs::remove_file(path).map_err(|err| io_sentence(&err, action))?;
     } else if meta.is_dir() {
-        fs::remove_dir_all(path).map_err(|err| io_sentence(&err, "remove the original"))?;
+        fs::remove_dir_all(path).map_err(|err| io_sentence(&err, action))?;
     }
     Ok(())
 }
 
 fn crosses_devices(err: &std::io::Error) -> bool {
     err.kind() == ErrorKind::CrossesDevices || err.raw_os_error() == Some(18)
+}
+
+/// The Music folder itself stays. What is inside it can be deleted.
+fn is_music_library(root: &Root, rel: &str) -> bool {
+    let rel = rel.trim_matches('/');
+    let base = root.path.to_string_lossy().replace('\\', "/");
+    let base = base.trim_end_matches('/');
+    if base.ends_with("/Media") {
+        rel == "Music"
+    } else {
+        rel == "Media/Music"
+    }
 }
 
 fn read_only_sentence() -> String {
@@ -728,6 +784,61 @@ mod tests {
         fs::write(docs.path.join("Photos").join("pic.txt"), b"pic").unwrap();
         assert!(transfer_roots(&docs, "Photos", &docs, "Photos/2024", true).is_err());
         assert!(docs.path.join("Photos").join("pic.txt").exists());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn delete_removes_a_folder_and_leaves_the_share() {
+        let dir = scratch();
+        let docs = root(dir.join("Documents"), false);
+        fs::create_dir_all(&docs.path).unwrap();
+        make_in(&docs, "", "Music").unwrap();
+        fs::write(docs.path.join("Music").join("song.mp3"), b"song").unwrap();
+        fs::write(docs.path.join("keep.txt"), b"keep").unwrap();
+
+        let message = delete_root(&docs, "Music").unwrap();
+        assert!(message.contains("everything"));
+        assert!(!docs.path.join("Music").exists());
+        assert!(docs.path.join("keep.txt").is_file());
+        assert!(delete_root(&docs, "keep.txt").unwrap().contains("deleted"));
+        assert!(!docs.path.join("keep.txt").exists());
+        assert!(delete_root(&docs, "").is_err());
+        assert!(delete_root(&docs, "../secret").is_err());
+
+        let copies = Root {
+            name: "Copies".into(),
+            path: dir.join("Copies"),
+            read_only: true,
+        };
+        fs::create_dir_all(&copies.path).unwrap();
+        fs::write(copies.path.join("Yesterday.txt"), b"old").unwrap();
+        assert!(delete_root(&copies, "Yesterday.txt").is_err());
+        assert!(copies.path.join("Yesterday.txt").is_file());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn music_stays_and_what_is_inside_can_be_deleted() {
+        let dir = scratch();
+        let media = Root {
+            name: "Media".into(),
+            path: dir.join("Media"),
+            read_only: false,
+        };
+        fs::create_dir_all(media.path.join("Music").join("Album")).unwrap();
+        fs::write(media.path.join("Music").join("Album").join("song.mp3"), b"song").unwrap();
+        fs::write(media.path.join("Music").join("loose.mp3"), b"loose").unwrap();
+
+        assert!(delete_root(&media, "Music").unwrap_err().contains("Music stays"));
+        assert!(media.path.join("Music").join("Album").is_dir());
+        assert!(delete_root(&media, "Music/Album").unwrap().contains("everything"));
+        assert!(!media.path.join("Music").join("Album").exists());
+        assert!(delete_root(&media, "Music/loose.mp3").unwrap().contains("deleted"));
+        assert!(!media.path.join("Music").join("loose.mp3").exists());
+        assert!(media.path.join("Music").is_dir());
+        assert!(transfer_roots(&media, "Music", &media, "", true).is_err());
 
         let _ = fs::remove_dir_all(&dir);
     }

@@ -116,7 +116,9 @@ invent its own font size, gap, radius, or color.
 
 - Each row carries its own action (Disks: “Give it a job…”). A destructive
   action is never the only or the first button on a row; the erase is inside
-  the form that asks for the disk name.
+  the form that asks for the disk name. On Files, Delete is the last button
+  beside Move and Copy. The first press only asks, in the same bar as a move,
+  and **Delete it** is what removes it.
 - A disk is named by its model, with the device name (`sda`) small under it.
 - Sizes use one format everywhere: `keelSize` (1000-based, like the label on
   a disk).

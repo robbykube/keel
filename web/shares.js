@@ -80,16 +80,28 @@ function renderCrumb() {
 
 function renderPending() {
   const bar = $("pending");
+  const put = $("put");
+  put.classList.remove("danger");
   if (!pending) {
     bar.hidden = true;
+    put.disabled = false;
     return;
   }
   bar.hidden = false;
+  if (pending.op === "delete") {
+    put.disabled = false;
+    put.classList.add("danger");
+    put.textContent = "Delete it";
+    $("pendingtext").textContent = pending.kind === "folder"
+      ? `Delete ${pending.name} and everything in it?`
+      : `Delete ${pending.name}?`;
+    return;
+  }
   const folder = currentFolder();
   const intoSelf = pending.kind === "folder" && pending.share === share && inside(pending.path, path);
   const readOnly = Boolean(folder && folder.read_only);
-  $("put").disabled = readOnly || intoSelf;
-  $("put").textContent = pending.op === "move" ? "Move it here" : "Copy it here";
+  put.disabled = readOnly || intoSelf;
+  put.textContent = pending.op === "move" ? "Move it here" : "Copy it here";
   if (readOnly) {
     $("pendingtext").textContent = "This folder only keeps copies. Open Documents, Work, or Media.";
   } else if (intoSelf) {
@@ -178,15 +190,16 @@ function renderListing() {
       name = `<button type="button" class="texty file-picture" data-view="${index}" aria-label="Look at ${escapeHtml(entry.name)}">`
         + `<img class="file-thumb" alt="" loading="lazy" decoding="async" src="${escapeHtml(picture.grid)}">${escapeHtml(entry.name)}</button>`;
     }
-    const canMove = !readOnly && entry.kind !== "link";
+    const canChange = !readOnly && entry.kind !== "link";
     const canCopy = entry.kind !== "link";
     const download = entry.kind === "file"
       ? `<a class="button" href="/api/folders/file?${new URLSearchParams({ share, path: joinPath(path, entry.name) })}" download="${escapeHtml(entry.name)}">Download</a>`
       : "";
     const actions = [
       download,
-      canMove ? `<button type="button" data-op="move" data-name="${escapeHtml(entry.name)}" data-kind="${entry.kind}">Move</button>` : "",
+      canChange ? `<button type="button" data-op="move" data-name="${escapeHtml(entry.name)}" data-kind="${entry.kind}">Move</button>` : "",
       canCopy ? `<button type="button" data-op="copy" data-name="${escapeHtml(entry.name)}" data-kind="${entry.kind}">Copy</button>` : "",
+      canChange ? `<button type="button" data-op="delete" data-name="${escapeHtml(entry.name)}" data-kind="${entry.kind}">Delete</button>` : "",
     ].join("");
     return `<tr><td>${name}</td><td>${kindWord(entry.kind)}</td><td>${sizeOf(entry)}</td><td class="row-actions">${actions}</td></tr>`;
   });
@@ -407,13 +420,17 @@ $("newfolder").addEventListener("submit", async (event) => {
 
 $("put").addEventListener("click", async () => {
   if (!pending) return;
+  const deleting = pending.op === "delete";
   $("put").disabled = true;
-  $("status").textContent = pending.op === "move" ? "Moving…" : "Copying…";
-  const res = await fetch(`/api/folders/${pending.op}`, {
+  $("status").textContent = deleting ? "Deleting…" : pending.op === "move" ? "Moving…" : "Copying…";
+  const res = await fetch(deleting ? "/api/folders/delete" : `/api/folders/${pending.op}`, {
     method: "POST",
     credentials: "same-origin",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({
+    body: JSON.stringify(deleting ? {
+      share: pending.share,
+      path: pending.path,
+    } : {
       from_share: pending.share,
       from_path: pending.path,
       to_share: share,
