@@ -3,6 +3,8 @@
 What each release changed, newest first. The current state of the app is in
 [activeContext.md](activeContext.md); this file is the history.
 
+- **v0.1.108 (2026-12-12):** An update no longer stops on the music AI. That folder is a download full of links (`dj/ai`, including `venv/bin/python`), not settings, so the saved copy leaves it out. The program already running still refuses the link until this release is on the computer, so that folder has to be removed once before Install. Not yet installed.
+
 - **v0.1.107 (2026-12-12):** Documents, Work, Media, Software and Inbox stay, because the disk needs them. Music and any new folder inside Media can be added or removed. v0.1.106 had locked Music instead. Not yet installed.
 
 - **v0.1.106 (2026-12-12):** Files can delete a folder or a file. Delete sits with Move and Copy; the bar asks once, then Delete it. Music stays locked, so another computer cannot add or remove songs there. Open Music on Files and Delete removes what is inside; the Music folder itself stays. Other folders on the disk can still be filled from File Explorer. Not yet installed.

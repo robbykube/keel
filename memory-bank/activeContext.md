@@ -1,9 +1,11 @@
 # Active context
 
-What Keel is today, as of v0.1.107 (2026-12-12). History is in
+What Keel is today, as of v0.1.108 (2026-12-12). History is in
 [releases.md](releases.md).
 
-v0.1.107 is the release to install from Settings. v0.1.106 locked Music. That was the wrong folder. Documents, Work, Media,
+v0.1.108 is the release to install from Settings. An update was stopping on the music AI (`Refusing to copy a link: /var/lib/keel/dj/ai/venv/bin/python`). That folder is a download, not settings, and the saved copy now leaves it out. The program already on the computer still checks the old way, so `/var/lib/keel/dj/ai` has to be removed once before Install. Listen downloads it again.
+
+v0.1.107 is the Media correction. v0.1.106 locked Music. That was the wrong folder. Documents, Work, Media,
 Software and Inbox stay, because the disk needs them. Music and any new
 folder inside Media can be added or removed, from Files or from another
 computer. Delete sits with Move and Copy. The bar asks once, then **Delete

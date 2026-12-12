@@ -115,7 +115,7 @@ build() {
   cp -a /usr/lib/keel/web "$work/program/web" 2>/dev/null || true
   if [ -d /var/lib/keel ]; then
     tar -C /var/lib/keel --exclude=./files --exclude=./previews --exclude=./updates/staged \
-      --exclude=./updates/previous --exclude='./*.tmp' -cf - . | tar -C "$work/people" -xf - || return 1
+      --exclude=./updates/previous --exclude=./dj/ai --exclude='./*.tmp' -cf - . | tar -C "$work/people" -xf - || return 1
   fi
   for app in vaultwarden papra thunderbird technitium jitsi immich jellyfin navidrome tailscale; do
     [ -d "/var/lib/$app" ] || continue
@@ -607,6 +607,7 @@ mod tests {
         assert!(copy.contains("podman pause"));
         assert!(copy.contains("podman unpause"));
         assert!(copy.contains("--exclude=./previews"));
+        assert!(copy.contains("--exclude=./dj/ai"));
         assert!(copy.contains("/etc/keel/keel.env"));
         let back = super::RESTORE_SCRIPT;
         assert!(back.contains("/srv/keel/copy /srv/keel/extra"));

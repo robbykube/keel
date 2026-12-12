@@ -803,26 +803,53 @@ fn save_previous() -> Result<(), String> {
     Ok(())
 }
 
+/// The music AI lives under `dj/ai`. It is a download (a Python folder full of
+/// links, plus models), not settings. Saving it stops the update on the first
+/// link, and it is large. Listen downloads it again.
+fn snapshot_omits(relative: &Path) -> bool {
+    let mut parts = relative.components();
+    matches!(
+        (
+            parts.next().and_then(|part| part.as_os_str().to_str()),
+            parts.next().and_then(|part| part.as_os_str().to_str()),
+        ),
+        (Some("dj"), Some("ai"))
+    )
+}
+
 fn copy_data_snapshot(dest: &Path) -> Result<(), String> {
     fs::create_dir_all(dest).map_err(|error| error.to_string())?;
     let data = data_dir();
     if !data.exists() {
         return Ok(());
     }
-    for entry in fs::read_dir(&data).map_err(|error| error.to_string())? {
+    copy_data_tree(&data, dest, Path::new(""))
+}
+
+fn copy_data_tree(from: &Path, to: &Path, relative: &Path) -> Result<(), String> {
+    fs::create_dir_all(to).map_err(|error| error.to_string())?;
+    for entry in fs::read_dir(from).map_err(|error| error.to_string())? {
         let entry = entry.map_err(|error| error.to_string())?;
-        if entry.file_name() == "updates" {
+        let name = entry.file_name();
+        if relative.as_os_str().is_empty() && name == "updates" {
+            continue;
+        }
+        let child = relative.join(&name);
+        if snapshot_omits(&child) {
             continue;
         }
         let file_type = entry.file_type().map_err(|error| error.to_string())?;
+        // A link is not a setting. Following it could copy something outside
+        // this folder, and copying the link itself is what used to stop the
+        // update. Leave it out.
         if file_type.is_symlink() {
-            return Err("Refusing to save a link from the Keel data folder.".into());
+            continue;
         }
-        let target = dest.join(entry.file_name());
+        let dest = to.join(&name);
         if file_type.is_dir() {
-            copy_tree(&entry.path(), &target)?;
+            copy_data_tree(&entry.path(), &dest, &child)?;
         } else if file_type.is_file() {
-            fs::copy(entry.path(), &target).map_err(|error| error.to_string())?;
+            fs::copy(entry.path(), dest).map_err(|error| error.to_string())?;
         }
     }
     Ok(())
@@ -1574,6 +1601,44 @@ mod tests {
         };
         assert!(!is_package_name(other));
         assert!(!is_package_name("notes.txt"));
+    }
+
+    #[test]
+    fn an_update_saves_settings_and_leaves_the_music_ai() {
+        let dir = std::env::temp_dir().join(format!(
+            "keel-snap-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("dj/ai/venv/bin")).unwrap();
+        fs::write(dir.join("dj/ai/venv/bin/python"), "link").unwrap();
+        fs::write(dir.join("dj/heard.json"), "{\"ok\":true}").unwrap();
+        fs::write(dir.join("people.json"), "[]").unwrap();
+        fs::create_dir_all(dir.join("updates")).unwrap();
+        fs::write(dir.join("updates/pending"), "x").unwrap();
+        let previous = std::env::var("KEEL_DATA").ok();
+        std::env::set_var("KEEL_DATA", &dir);
+        let dest = std::env::temp_dir().join(format!(
+            "keel-snap-out-{}",
+            dir.file_name().and_then(|name| name.to_str()).unwrap_or("keel")
+        ));
+        let _ = fs::remove_dir_all(&dest);
+        let saved = copy_data_snapshot(&dest);
+        match previous {
+            Some(value) => std::env::set_var("KEEL_DATA", value),
+            None => std::env::remove_var("KEEL_DATA"),
+        }
+        saved.unwrap();
+        assert!(dest.join("people.json").is_file());
+        assert!(dest.join("dj/heard.json").is_file());
+        assert!(!dest.join("dj/ai").exists());
+        assert!(!dest.join("updates").exists());
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&dest);
     }
 
     #[test]

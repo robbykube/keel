@@ -1,5 +1,9 @@
 # Troubleshooting
 
+## Settings says "Refusing to copy a link: /var/lib/keel/dj/ai/venv/bin/python"
+
+Reported 2026-12-12. An update saves a copy of `/var/lib/keel` before it switches. The music AI is a Python folder, and its `python` is a link, so the save stops and the update does not install. Songs in Media are not involved. From v0.1.108 the save leaves `dj/ai` out. The program already on the computer still does the old check, so remove that folder once, then install again. Listen downloads the music AI again afterwards. On the Keel computer: Ctrl+Alt+F3, then `rm -rf /var/lib/keel/dj/ai`, then Ctrl+Alt+F1 to return to the page.
+
 ## The computer only starts while the USB is in
 
 Reported 2026-10-15 evening. The repair USB got far enough that the update looked finished, Settings could not install the GitHub update, and with the USB removed the machine stays on its loading picture. This PC could not reach `192.168.0.191:9478`. The repair copy does not change the boot program. A GitHub update is refused while `/run/live/medium` exists, so it cannot be applied from the USB session. Start from the Samsung disk using the firmware boot menu. If that disk's own page never appears, boot the repair USB again. It does not wipe the disk.
